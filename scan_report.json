@@ -1,53 +1,47 @@
 {
-  "started_at": 1775003269.641564,
+  "started_at": 1775175676.000971,
   "captures": [
     {
-      "center_color": "O",
-      "captured_at": 1775003295.758673,
-      "brightness_mean": 252.15,
-      "saturation_mean": 238.79,
-      "mean_confidence": 0.979,
-      "detected_by_contour": false
-    },
-    {
-      "center_color": "B",
-      "captured_at": 1775003303.144641,
-      "brightness_mean": 233.97,
-      "saturation_mean": 216.01,
-      "mean_confidence": 0.941,
-      "detected_by_contour": false
-    },
-    {
-      "center_color": "R",
-      "captured_at": 1775003315.99744,
-      "brightness_mean": 241.49,
-      "saturation_mean": 215.48,
-      "mean_confidence": 0.913,
-      "detected_by_contour": false
+      "center_color": "W",
+      "captured_at": 1775175693.040766,
+      "brightness_mean": 241.14,
+      "saturation_mean": 35.56,
+      "mean_confidence": 0.92
     },
     {
       "center_color": "G",
-      "captured_at": 1775003318.998227,
-      "brightness_mean": 215.3,
-      "saturation_mean": 195.63,
-      "mean_confidence": 0.903,
-      "detected_by_contour": true
+      "captured_at": 1775175697.510296,
+      "brightness_mean": 225.28,
+      "saturation_mean": 198.81,
+      "mean_confidence": 0.913
+    },
+    {
+      "center_color": "R",
+      "captured_at": 1775175701.482256,
+      "brightness_mean": 224.31,
+      "saturation_mean": 197.61,
+      "mean_confidence": 0.951
+    },
+    {
+      "center_color": "B",
+      "captured_at": 1775175704.928739,
+      "brightness_mean": 231.47,
+      "saturation_mean": 195.87,
+      "mean_confidence": 0.907
+    },
+    {
+      "center_color": "O",
+      "captured_at": 1775175707.793569,
+      "brightness_mean": 224.88,
+      "saturation_mean": 199.01,
+      "mean_confidence": 0.96
     },
     {
       "center_color": "Y",
-      "captured_at": 1775003320.775469,
-      "brightness_mean": 223.66,
-      "saturation_mean": 248.27,
-      "mean_confidence": 0.97,
-      "detected_by_contour": false
-    },
-    {
-      "center_color": "W",
-      "captured_at": 1775003325.317122,
-      "brightness_mean": 211.3,
-      "saturation_mean": 15.18,
-      "mean_confidence": 0.951,
-      "detected_by_contour": false
+      "captured_at": 1775175711.441841,
+      "brightness_mean": 231.3,
+      "saturation_mean": 183.3,
+      "mean_confidence": 0.88
     }
   ],
   "classification": [
@@ -76,64 +70,64 @@
         "W",
         "W"
       ],
-      "confidence_mean": 0.951,
-      "confidence_min": 0.938
+      "confidence_mean": 0.92,
+      "confidence_min": 0.92
     },
     {
       "center_color": "R",
       "face_id": "R",
       "labels": [
+        "L",
         "R",
+        "L",
+        "L",
         "R",
+        "L",
+        "L",
         "R",
-        "R",
-        "R",
-        "R",
-        "R",
-        "R",
-        "R"
+        "L"
       ],
       "raw_colors": [
+        "O",
         "R",
+        "O",
+        "O",
         "R",
+        "O",
+        "O",
         "R",
-        "R",
-        "R",
-        "R",
-        "R",
-        "R",
-        "R"
+        "O"
       ],
-      "confidence_mean": 0.913,
-      "confidence_min": 0.654
+      "confidence_mean": 0.951,
+      "confidence_min": 0.88
     },
     {
       "center_color": "G",
       "face_id": "F",
       "labels": [
+        "B",
         "F",
+        "B",
+        "B",
         "F",
+        "B",
+        "B",
         "F",
-        "F",
-        "F",
-        "F",
-        "F",
-        "F",
-        "F"
+        "B"
       ],
       "raw_colors": [
+        "B",
         "G",
+        "B",
+        "B",
         "G",
+        "B",
+        "B",
         "G",
-        "G",
-        "G",
-        "G",
-        "G",
-        "G",
-        "G"
+        "B"
       ],
-      "confidence_mean": 0.903,
-      "confidence_min": 0.896
+      "confidence_mean": 0.913,
+      "confidence_min": 0.9
     },
     {
       "center_color": "Y",
@@ -160,75 +154,75 @@
         "Y",
         "Y"
       ],
-      "confidence_mean": 0.97,
-      "confidence_min": 0.963
+      "confidence_mean": 0.88,
+      "confidence_min": 0.88
     },
     {
       "center_color": "O",
       "face_id": "L",
       "labels": [
+        "R",
         "L",
+        "R",
+        "R",
         "L",
+        "R",
+        "R",
         "L",
-        "L",
-        "L",
-        "L",
-        "L",
-        "L",
-        "L"
+        "R"
       ],
       "raw_colors": [
+        "R",
         "O",
+        "R",
+        "R",
         "O",
+        "R",
+        "R",
         "O",
-        "O",
-        "O",
-        "O",
-        "O",
-        "O",
-        "O"
+        "R"
       ],
-      "confidence_mean": 0.979,
-      "confidence_min": 0.969
+      "confidence_mean": 0.96,
+      "confidence_min": 0.96
     },
     {
       "center_color": "B",
       "face_id": "B",
       "labels": [
+        "F",
         "B",
+        "F",
+        "F",
         "B",
+        "F",
+        "F",
         "B",
-        "B",
-        "B",
-        "B",
-        "B",
-        "B",
-        "B"
+        "F"
       ],
       "raw_colors": [
+        "G",
         "B",
+        "G",
+        "G",
         "B",
+        "G",
+        "G",
         "B",
-        "B",
-        "B",
-        "B",
-        "B",
-        "B",
-        "B"
+        "G"
       ],
-      "confidence_mean": 0.941,
-      "confidence_min": 0.924
+      "confidence_mean": 0.907,
+      "confidence_min": 0.9
     }
   ],
   "solver": {
-    "cube_state": "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB",
-    "solution": "R L U2 R L' B2 U2 R2 F2 L2 D2 L2 F2",
-    "move_count": 13,
+    "cube_state": "UUUUUUUUULRLLRLLRLBFBBFBBFBDDDDDDDDDRLRRLRRLRFBFFBFFBF",
+    "solution": "R2 F2 R2 L2 F2 L2",
+    "move_count": 6,
     "mapping_assumption": "U=W, R=R, F=G, D=Y, L=O, B=B"
   },
   "notes": [
     "Wybrana kamera: 0",
-    "Poprawne orientacje brute-force: 4096",
+    "Poprawne orientacje brute-force: 1024",
     "Wybrane obroty: U=0, R=0, F=0, D=0, L=0, B=0"
   ]
 }

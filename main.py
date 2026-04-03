@@ -18,6 +18,20 @@ COLOR_ORDER = ["W", "R", "G", "Y", "O", "B"]
 COLOR_TO_FACE = {"W": "U", "R": "R", "G": "F", "Y": "D", "O": "L", "B": "B"}
 FACE_TO_COLOR = {value: key for key, value in COLOR_TO_FACE.items()}
 COLOR_NAMES = {"W": "WHITE", "R": "RED", "G": "GREEN", "Y": "YELLOW", "O": "ORANGE", "B": "BLUE"}
+FONT_TITLE = cv2.FONT_HERSHEY_DUPLEX
+FONT_BODY = cv2.FONT_HERSHEY_SIMPLEX
+BG_COLOR = (18, 22, 28)
+PANEL_COLOR = (28, 34, 42)
+PANEL_ALT = (36, 43, 53)
+TEXT_MAIN = (235, 240, 245)
+TEXT_MUTED = (170, 180, 192)
+ACCENT = (0, 200, 255)
+SUCCESS = (90, 220, 140)
+ERROR = (80, 120, 255)
+ARROW_LEFT = {81, 2424832}
+ARROW_UP = {82, 2490368}
+ARROW_RIGHT = {83, 2555904}
+ARROW_DOWN = {84, 2621440}
 DRAW_COLORS = {
     "W": (245, 245, 245),
     "R": (0, 0, 255),
@@ -105,50 +119,48 @@ def choose_camera_index_ui() -> int:
 
     selected = 0
     while True:
-        canvas = np.full((420, 760, 3), 28, dtype=np.uint8)
-        lines = [
-            "Wybierz kamere",
-            "Strzalki gora/dol zmieniaja wybor, ENTER zatwierdza, Q konczy.",
-            "",
-        ]
-        y = 60
-        for line in lines:
-            cv2.putText(canvas, line, (30, y), cv2.FONT_HERSHEY_SIMPLEX, 0.8 if y == 60 else 0.55, (240, 240, 240), 1, cv2.LINE_AA)
-            y += 34
+        canvas = np.full((460, 820, 3), BG_COLOR, dtype=np.uint8)
+        cv2.rectangle(canvas, (26, 24), (794, 436), PANEL_COLOR, -1)
+        cv2.putText(canvas, "Wybierz kamere", (48, 72), FONT_TITLE, 0.95, TEXT_MAIN, 1, cv2.LINE_AA)
+        cv2.putText(
+            canvas,
+            "Strzalki lub W/S zmieniaja wybor. ENTER zatwierdza. Q lub ESC konczy.",
+            (48, 108),
+            FONT_BODY,
+            0.58,
+            TEXT_MUTED,
+            1,
+            cv2.LINE_AA,
+        )
 
+        y = 160
         for idx, camera_index in enumerate(available):
-            color = (0, 220, 255) if idx == selected else (180, 180, 180)
-            prefix = ">" if idx == selected else " "
-            cv2.putText(
-                canvas,
-                f"{prefix} Kamera {camera_index}",
-                (60, y + idx * 36),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.75,
-                color,
-                2 if idx == selected else 1,
-                cv2.LINE_AA,
-            )
+            top = y + idx * 56
+            fill = PANEL_ALT if idx == selected else (24, 29, 36)
+            border = ACCENT if idx == selected else (58, 66, 78)
+            cv2.rectangle(canvas, (46, top - 28), (774, top + 18), fill, -1)
+            cv2.rectangle(canvas, (46, top - 28), (774, top + 18), border, 2 if idx == selected else 1)
+            if idx == selected:
+                cv2.rectangle(canvas, (46, top - 28), (54, top + 18), ACCENT, -1)
+            cv2.putText(canvas, f"Kamera {camera_index}", (72, top + 2), FONT_TITLE, 0.72, TEXT_MAIN, 1, cv2.LINE_AA)
+            cv2.putText(canvas, f"Indeks urzadzenia: {camera_index}", (72, top + 26), FONT_BODY, 0.5, TEXT_MUTED, 1, cv2.LINE_AA)
 
         cv2.imshow(WINDOW_NAME, canvas)
-        key = cv2.waitKey(0) & 0xFF
+        key = cv2.waitKeyEx(0)
         if key in (ord("q"), 27):
             raise KeyboardInterrupt
         if key in (13, 10):
             return available[selected]
-        if key in (81, ord("a")):
+        if key in ARROW_LEFT or key in ARROW_UP or key in (ord("a"), ord("w")):
             selected = (selected - 1) % len(available)
-        if key in (83, ord("d")):
-            selected = (selected + 1) % len(available)
-        if key in (82, ord("w")):
-            selected = (selected - 1) % len(available)
-        if key in (84, ord("s")):
+        if key in ARROW_RIGHT or key in ARROW_DOWN or key in (ord("d"), ord("s")):
             selected = (selected + 1) % len(available)
 
 
 def normalize_frame(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     blurred = cv2.GaussianBlur(frame, (5, 5), 0)
-    lab = cv2.cvtColor(blurred, cv2.COLOR_BGR2LAB)
+    balanced = gray_world_balance(blurred)
+    lab = cv2.cvtColor(balanced, cv2.COLOR_BGR2LAB)
     l_channel, a_channel, b_channel = cv2.split(lab)
     l_equalized = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(l_channel)
     normalized_lab = cv2.merge((l_equalized, a_channel, b_channel))
@@ -157,99 +169,93 @@ def normalize_frame(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarr
     return normalized_bgr, hsv, normalized_lab
 
 
-def classify_color(hsv: np.ndarray, lab: np.ndarray) -> tuple[str, float]:
+def gray_world_balance(frame: np.ndarray) -> np.ndarray:
+    float_frame = frame.astype(np.float32)
+    channel_means = float_frame.mean(axis=(0, 1))
+    gray_mean = float(channel_means.mean())
+    scales = gray_mean / np.maximum(channel_means, 1.0)
+    balanced = float_frame * scales.reshape((1, 1, 3))
+    return np.clip(balanced, 0, 255).astype(np.uint8)
+
+
+def classify_color(bgr: np.ndarray, hsv: np.ndarray, lab: np.ndarray) -> tuple[str, float]:
+    blue = float(bgr[0])
+    green = float(bgr[1])
+    red = float(bgr[2])
+    rg_diff = red - green
+    rb_diff = red - blue
     h = float(hsv[0])
     s = float(hsv[1])
     v = float(hsv[2])
     a = float(lab[1])
     b = float(lab[2])
 
-    if s < 55 and v > 120:
-        return "W", min(1.0, 0.55 + ((255.0 - s) / 255.0) * 0.25 + (v / 255.0) * 0.2)
-    if 20 <= h <= 40 and s > 70 and v > 80:
-        return "Y", min(1.0, 0.6 + (s / 255.0) * 0.2 + (v / 255.0) * 0.2)
-    if 8 <= h < 20 and s > 80 and v > 60:
-        return "O", min(1.0, 0.55 + (s / 255.0) * 0.3 + (v / 255.0) * 0.15)
-    if (h < 8 or h >= 170) and s > 90 and v > 60:
-        return "R", min(1.0, 0.55 + (s / 255.0) * 0.3 + (v / 255.0) * 0.15)
-    if 40 <= h <= 90 and s > 60 and v > 50:
-        return "G", min(1.0, 0.5 + (s / 255.0) * 0.25 + (v / 255.0) * 0.25)
-    if 90 < h <= 140 and s > 60 and v > 45:
-        return "B", min(1.0, 0.5 + (s / 255.0) * 0.25 + (v / 255.0) * 0.25)
+    brightness = (red + green + blue) / 3.0
 
-    distances = {
-        "W": abs(s - 20) * 1.8 + abs(v - 220) * 0.9 + abs(a - 128) * 0.7 + abs(b - 128) * 0.7,
-        "Y": abs(h - 30) * 3.0 + abs(s - 180) * 0.7 + abs(v - 220) * 0.5,
-        "O": abs(h - 15) * 3.2 + abs(s - 200) * 0.7 + abs(v - 180) * 0.6,
-        "R": min(abs(h - 0), abs(h - 179)) * 3.5 + abs(s - 210) * 0.7 + abs(v - 170) * 0.6,
-        "G": abs(h - 60) * 2.5 + abs(s - 180) * 0.7 + abs(v - 150) * 0.6,
-        "B": abs(h - 110) * 2.5 + abs(s - 180) * 0.7 + abs(v - 150) * 0.6,
+    # 1. Twarde reguly BGR dla najlatwiejszych przypadkow.
+    if brightness > 150 and s < 60 and abs(red - green) < 45 and abs(red - blue) < 45:
+        return "W", 0.92
+
+    if green > 150 and green > red + 35 and green > blue + 35:
+        return "G", 0.9
+
+    if blue > 145 and blue > red + 45 and blue > green + 25:
+        return "B", 0.92
+
+    if red > 150 and green > 130 and blue < 120 and abs(red - green) < 70:
+        return "Y", 0.88
+
+    # 2. Trudny przypadek: czerwony vs pomaranczowy.
+    # Z obserwacji z Waszej kamerki:
+    # czerwony ~ BGR (30,30,230), H blisko 0/179
+    # pomaranczowy ~ BGR (30,120,200), H ~ 15
+    if red > 120 and red > blue + 35 and s > 70:
+        # Najmocniejszy sygnal rozdzielajacy: hue.
+        if h >= 170 or h <= 6:
+            return "R", 0.96
+        if 9 <= h <= 24 and green >= 85:
+            return "O", 0.96
+
+        # Strefa przejsciowa: oprzyj decyzje o tym, ile zielonego wpada do koloru.
+        # Pomaranczowy ma wyraznie wiecej G niz czerwony.
+        if green >= 95 and rg_diff <= 125:
+            return "O", 0.88
+        if green <= 80 and rg_diff >= 135:
+            return "R", 0.88
+
+        # Dodatkowa pomoc z LAB, gdy hue plywa od swiatla.
+        if b >= 170 and green > 90:
+            return "O", 0.8
+        if a >= 165 and green < 85:
+            return "R", 0.8
+
+    # 3. Pomocnicze reguly HSV/LAB dla pozostalych przypadkow.
+    if s < 70 and v > 120 and abs(a - 128) < 18 and abs(b - 128) < 22:
+        return "W", 0.78
+
+    if 18 <= h <= 42 and s > 75 and v > 90:
+        return "Y", 0.76
+
+    if 38 <= h <= 92 and s > 65 and green >= red and green >= blue:
+        return "G", 0.74
+
+    if 95 <= h <= 145 and s > 65 and blue >= red and blue >= green:
+        return "B", 0.78
+
+    # 4. Ostatni fallback: najblizszy kolor po prostych dystansach.
+    fallback_scores = {
+        "W": abs(s - 25) * 1.3 + abs(v - 220) * 0.5 + abs(a - 128) * 0.8 + abs(b - 128) * 0.8,
+        "Y": abs(h - 30) * 2.6 + abs(red - green) * 0.5 + abs(blue - 60) * 0.4,
+        "O": abs(h - 15) * 2.4 + abs(green - 120) * 0.45 + abs(red - 210) * 0.2,
+        "R": min(abs(h - 0), abs(h - 179)) * 2.6 + abs(green - 70) * 0.4 + abs(red - 190) * 0.2 + abs(a - 170) * 0.55,
+        "G": abs(h - 60) * 2.2 + abs(green - 170) * 0.25,
+        "B": abs(h - 110) * 2.2 + abs(blue - 170) * 0.25,
     }
-    label = min(distances, key=distances.get)
-    return label, max(0.05, 1.0 - min(distances[label] / 250.0, 0.95))
-
-
-def order_points(points: np.ndarray) -> np.ndarray:
-    pts = points.astype(np.float32)
-    s = pts.sum(axis=1)
-    diff = np.diff(pts, axis=1)
-    ordered = np.zeros((4, 2), dtype=np.float32)
-    ordered[0] = pts[np.argmin(s)]
-    ordered[2] = pts[np.argmax(s)]
-    ordered[1] = pts[np.argmin(diff)]
-    ordered[3] = pts[np.argmax(diff)]
-    return ordered
-
-
-def detect_face_quad(frame: np.ndarray) -> np.ndarray | None:
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    blur = cv2.GaussianBlur(gray, (5, 5), 0)
-    edges = cv2.Canny(blur, 60, 160)
-    edges = cv2.dilate(edges, np.ones((3, 3), np.uint8), iterations=1)
-    contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    best_quad = None
-    best_area = 0.0
-    frame_area = frame.shape[0] * frame.shape[1]
-
-    for contour in contours:
-        area = cv2.contourArea(contour)
-        if area < frame_area * 0.02:
-            continue
-        perimeter = cv2.arcLength(contour, True)
-        approx = cv2.approxPolyDP(contour, 0.04 * perimeter, True)
-        if len(approx) != 4 or not cv2.isContourConvex(approx):
-            continue
-
-        pts = order_points(approx.reshape(4, 2))
-        widths = [np.linalg.norm(pts[1] - pts[0]), np.linalg.norm(pts[2] - pts[3])]
-        heights = [np.linalg.norm(pts[3] - pts[0]), np.linalg.norm(pts[2] - pts[1])]
-        width = max(widths)
-        height = max(heights)
-        ratio = max(width, height) / max(min(width, height), 1.0)
-        if ratio > 1.45:
-            continue
-        if area > best_area:
-            best_area = area
-            best_quad = pts
-
-    return best_quad
-
-
-def warp_face(frame: np.ndarray, quad: np.ndarray, size: int = 300) -> tuple[np.ndarray, np.ndarray]:
-    dst = np.array([[0, 0], [size - 1, 0], [size - 1, size - 1], [0, size - 1]], dtype=np.float32)
-    matrix = cv2.getPerspectiveTransform(quad, dst)
-    warped = cv2.warpPerspective(frame, matrix, (size, size))
-    inverse = cv2.getPerspectiveTransform(dst, quad)
-    return warped, inverse
-
-
-def build_warped_grid(size: int = 300) -> list[tuple[int, int, int, int]]:
-    cell = size // 3
-    rects = []
-    for row in range(3):
-        for col in range(3):
-            rects.append((col * cell, row * cell, cell, cell))
-    return rects
+    label = min(fallback_scores, key=fallback_scores.get)
+    sorted_scores = sorted(fallback_scores.values())
+    margin = sorted_scores[1] - sorted_scores[0] if len(sorted_scores) > 1 else 0.0
+    confidence = max(0.35, min(0.75, 0.4 + margin / 80.0))
+    return label, confidence
 
 
 def build_center_grid(frame_shape: tuple[int, int, int]) -> list[tuple[int, int, int, int]]:
@@ -277,34 +283,18 @@ def extract_stickers_from_rects(frame: np.ndarray, rects: list[tuple[int, int, i
         bgr_mean = roi_bgr.mean(axis=(0, 1))
         hsv_mean = roi_hsv.mean(axis=(0, 1))
         lab_mean = roi_lab.mean(axis=(0, 1))
-        color_code, confidence = classify_color(hsv_mean, lab_mean)
+        color_code, confidence = classify_color(bgr_mean, hsv_mean, lab_mean)
         stickers.append(StickerReading(bgr_mean.tolist(), hsv_mean.tolist(), lab_mean.tolist(), color_code, confidence))
     return stickers
 
 
-def perspective_points(points: np.ndarray, inverse_matrix: np.ndarray) -> np.ndarray:
-    transformed = cv2.perspectiveTransform(points.reshape(-1, 1, 2).astype(np.float32), inverse_matrix)
-    return transformed.reshape(-1, 2)
-
-
-def extract_detected_face(frame: np.ndarray) -> tuple[list[StickerReading], list[np.ndarray], bool]:
-    quad = detect_face_quad(frame)
-    if quad is None:
-        rects = build_center_grid(frame.shape)
-        stickers = extract_stickers_from_rects(frame, rects)
-        polygons = []
-        for x, y, w, h in rects:
-            polygons.append(np.array([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], dtype=np.int32))
-        return stickers, polygons, False
-
-    warped, inverse = warp_face(frame, quad)
-    rects = build_warped_grid(warped.shape[0])
-    stickers = extract_stickers_from_rects(warped, rects)
+def extract_center_face(frame: np.ndarray) -> tuple[list[StickerReading], list[np.ndarray]]:
+    rects = build_center_grid(frame.shape)
+    stickers = extract_stickers_from_rects(frame, rects)
     polygons = []
     for x, y, w, h in rects:
-        cell = np.array([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], dtype=np.float32)
-        polygons.append(perspective_points(cell, inverse).astype(np.int32))
-    return stickers, polygons, True
+        polygons.append(np.array([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], dtype=np.int32))
+    return stickers, polygons
 
 
 def face_preview(stickers: list[StickerReading]) -> list[str]:
@@ -346,40 +336,47 @@ def draw_cube_net(frame: np.ndarray, faces: dict[str, list[str]], selected_face:
     origin_x = frame.shape[1] - (face_span * 4 + 80)
     origin_y = 140
 
-    cv2.putText(frame, "Siatka kostki", (origin_x, origin_y - 25), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (250, 250, 250), 1, cv2.LINE_AA)
+    cv2.putText(frame, "Siatka kostki", (origin_x, origin_y - 25), FONT_TITLE, 0.72, TEXT_MAIN, 1, cv2.LINE_AA)
     for face_id in FACE_ORDER:
         grid_x, grid_y = positions[face_id]
         start_x = origin_x + grid_x * (face_span + 18)
         start_y = origin_y + grid_y * (face_span + 18)
-        labels = faces.get(face_id, [FACE_TO_COLOR[face_id]] * 9)
-        preview = [FACE_TO_COLOR.get(label, "?") for label in labels]
+        labels = faces.get(face_id, ["?"] * 9)
+        preview = [FACE_TO_COLOR.get(label, "?") if label in FACE_TO_COLOR else "?" for label in labels]
         draw_face_preview(frame, start_x, start_y, preview, selected_idx if selected_face == face_id else None)
-        cv2.putText(frame, face_id, (start_x + 22, start_y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (245, 245, 245), 1, cv2.LINE_AA)
+        cv2.putText(frame, face_id, (start_x + 22, start_y - 10), FONT_BODY, 0.58, TEXT_MAIN, 1, cv2.LINE_AA)
 
 
-def draw_scan_ui(frame: np.ndarray, polygons: list[np.ndarray], stickers: list[StickerReading], captures: dict[str, FaceCapture], detected: bool) -> np.ndarray:
+def draw_scan_ui(frame: np.ndarray, polygons: list[np.ndarray], stickers: list[StickerReading], captures: dict[str, FaceCapture]) -> np.ndarray:
     canvas = frame.copy()
     draw_polygon_overlay(canvas, polygons, stickers)
-    if detected:
-        quad = np.array([polygons[0][0], polygons[2][1], polygons[8][2], polygons[6][3]], dtype=np.int32)
-        cv2.polylines(canvas, [quad], True, (0, 255, 255), 3, cv2.LINE_AA)
 
     live_faces = {COLOR_TO_FACE[color]: [COLOR_TO_FACE[s.color_code] for s in captures[color].stickers] for color in captures}
     draw_cube_net(canvas, live_faces)
 
     center_color = stickers[4].color_code
-    mode_text = "AUTO DETECT" if detected else "FALLBACK GRID"
+    center = stickers[4]
+    cb, cg, cr = [int(round(value)) for value in center.bgr]
+    ch, cs, cv = [int(round(value)) for value in center.hsv]
+    cla, clb = int(round(center.lab[1])), int(round(center.lab[2]))
+    rg_diff = cr - cg
+    rb_diff = cr - cb
+    cv2.rectangle(canvas, (16, 16), (760, 202), PANEL_COLOR, -1)
+    cv2.rectangle(canvas, (16, 16), (760, 202), (56, 68, 82), 1)
+    cv2.putText(canvas, "Tryb skanowania", (32, 46), FONT_TITLE, 0.74, TEXT_MAIN, 1, cv2.LINE_AA)
     lines = [
-        f"Srodek: {center_color} / {COLOR_NAMES[center_color]} | tryb: {mode_text}",
+        f"Srodek: {center_color} / {COLOR_NAMES[center_color]} | stala siatka 3x3",
         "SPACJA = zapisz sciane, R = reset, ENTER = review po 6 scianach, Q = wyjdz",
-        "Nie musisz trzymac kostki w centrum. Program szuka calej sciany automatycznie.",
+        "Ustaw srodek skanowanej sciany w obrebie 9 pol AR na srodku kadru.",
         f"Zapisane: {' '.join(color for color in COLOR_ORDER if color in captures) or 'brak'}",
+        f"CENTER BGR=({cb},{cg},{cr}) HSV=({ch},{cs},{cv}) LAB_a/b=({cla},{clb})",
+        f"CENTER R-G={rg_diff} R-B={rb_diff} conf={center.confidence:.2f}",
     ]
-    y = 30
+    y = 76
     for line in lines:
-        cv2.putText(canvas, line, (20, y), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (20, 20, 20), 4, cv2.LINE_AA)
-        cv2.putText(canvas, line, (20, y), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (245, 245, 245), 1, cv2.LINE_AA)
-        y += 28
+        color = TEXT_MUTED if "CENTER " in line else TEXT_MAIN
+        cv2.putText(canvas, line, (32, y), FONT_BODY, 0.56, color, 1, cv2.LINE_AA)
+        y += 24
     return canvas
 
 
@@ -492,13 +489,13 @@ def build_review_state(captures: dict[str, FaceCapture], report: ScanReport) -> 
 def handle_review_key(state: ReviewState, key: int, report: ScanReport) -> bool:
     if key in (ord("q"), 27):
         return True
-    if key == 81:
+    if key in ARROW_LEFT:
         state.selected_sticker_idx = state.selected_sticker_idx - 1 if state.selected_sticker_idx % 3 else state.selected_sticker_idx + 2
-    if key == 83:
+    if key in ARROW_RIGHT:
         state.selected_sticker_idx = state.selected_sticker_idx + 1 if state.selected_sticker_idx % 3 != 2 else state.selected_sticker_idx - 2
-    if key == 82:
+    if key in ARROW_UP:
         state.selected_sticker_idx = (state.selected_sticker_idx - 3) % 9
-    if key == 84:
+    if key in ARROW_DOWN:
         state.selected_sticker_idx = (state.selected_sticker_idx + 3) % 9
     if key == ord("["):
         state.selected_face_idx = (state.selected_face_idx - 1) % len(FACE_ORDER)
@@ -514,43 +511,44 @@ def handle_review_key(state: ReviewState, key: int, report: ScanReport) -> bool:
 
 def draw_review_ui(base_frame: np.ndarray, state: ReviewState) -> np.ndarray:
     canvas = base_frame.copy()
-    overlay = np.full((base_frame.shape[0], 430, 3), 22, dtype=np.uint8)
-    canvas[:, :430] = overlay
-
-    cv2.putText(canvas, "Review / reczna korekta", (20, 35), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (245, 245, 245), 1, cv2.LINE_AA)
+    overlay = np.full((base_frame.shape[0], 450, 3), BG_COLOR, dtype=np.uint8)
+    canvas[:, :450] = overlay
+    cv2.rectangle(canvas, (18, 18), (412, base_frame.shape[0] - 18), PANEL_COLOR, -1)
+    cv2.rectangle(canvas, (18, 18), (412, base_frame.shape[0] - 18), (58, 66, 78), 1)
+    cv2.putText(canvas, "Review / reczna korekta", (34, 52), FONT_TITLE, 0.82, TEXT_MAIN, 1, cv2.LINE_AA)
     info = [
         "[] zmieniaja sciane, strzalki poruszaja zaznaczenie",
         "W/R/G/Y/O/B ustawia kolor, srodek jest zablokowany",
         "ENTER zapisuje raport, Q konczy program",
     ]
-    y = 65
+    y = 86
     for line in info:
-        cv2.putText(canvas, line, (20, y), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (210, 210, 210), 1, cv2.LINE_AA)
+        cv2.putText(canvas, line, (34, y), FONT_BODY, 0.48, TEXT_MUTED, 1, cv2.LINE_AA)
         y += 22
 
     face_id = FACE_ORDER[state.selected_face_idx]
-    cv2.putText(canvas, f"Wybrana sciana: {face_id}", (20, 145), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 220, 255), 1, cv2.LINE_AA)
-    cv2.putText(canvas, f"Pole: {state.selected_sticker_idx}", (20, 173), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (245, 245, 245), 1, cv2.LINE_AA)
+    cv2.putText(canvas, f"Wybrana sciana: {face_id}", (34, 160), FONT_TITLE, 0.68, ACCENT, 1, cv2.LINE_AA)
+    cv2.putText(canvas, f"Pole: {state.selected_sticker_idx}", (34, 190), FONT_BODY, 0.58, TEXT_MAIN, 1, cv2.LINE_AA)
 
     draw_cube_net(canvas, state.faces, face_id, state.selected_sticker_idx)
 
     if state.solution:
-        cv2.putText(canvas, "Rozwiazanie:", (20, 235), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (245, 245, 245), 1, cv2.LINE_AA)
+        cv2.putText(canvas, "Rozwiazanie:", (34, 252), FONT_TITLE, 0.66, TEXT_MAIN, 1, cv2.LINE_AA)
         wrapped = state.solution.split()
         line = []
-        row = 265
+        row = 284
         for move in wrapped:
             if len(" ".join(line + [move])) > 30:
-                cv2.putText(canvas, " ".join(line), (20, row), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (0, 255, 120), 1, cv2.LINE_AA)
+                cv2.putText(canvas, " ".join(line), (34, row), FONT_BODY, 0.56, SUCCESS, 1, cv2.LINE_AA)
                 line = [move]
-                row += 28
+                row += 26
             else:
                 line.append(move)
         if line:
-            cv2.putText(canvas, " ".join(line), (20, row), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (0, 255, 120), 1, cv2.LINE_AA)
+            cv2.putText(canvas, " ".join(line), (34, row), FONT_BODY, 0.56, SUCCESS, 1, cv2.LINE_AA)
     if state.error_message:
-        cv2.putText(canvas, "Blad stanu kostki:", (20, 235), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 80, 255), 1, cv2.LINE_AA)
-        cv2.putText(canvas, state.error_message[:52], (20, 265), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (0, 80, 255), 1, cv2.LINE_AA)
+        cv2.putText(canvas, "Blad stanu kostki:", (34, 252), FONT_TITLE, 0.66, ERROR, 1, cv2.LINE_AA)
+        cv2.putText(canvas, state.error_message[:52], (34, 284), FONT_BODY, 0.48, ERROR, 1, cv2.LINE_AA)
     return canvas
 
 
@@ -567,10 +565,10 @@ def capture_faces(camera_index: int, report: ScanReport) -> tuple[dict[str, Face
             if not ok:
                 raise RuntimeError("Nie udalo sie odczytac klatki z kamery.")
             last_frame = frame.copy()
-            stickers, polygons, detected = extract_detected_face(frame)
-            scan_view = draw_scan_ui(frame, polygons, stickers, captures, detected)
+            stickers, polygons = extract_center_face(frame)
+            scan_view = draw_scan_ui(frame, polygons, stickers, captures)
             cv2.imshow(WINDOW_NAME, scan_view)
-            key = cv2.waitKey(1) & 0xFF
+            key = cv2.waitKeyEx(1)
 
             if key in (ord("q"), 27):
                 raise KeyboardInterrupt
@@ -595,7 +593,6 @@ def capture_faces(camera_index: int, report: ScanReport) -> tuple[dict[str, Face
                         "brightness_mean": round(capture.brightness_mean, 2),
                         "saturation_mean": round(capture.saturation_mean, 2),
                         "mean_confidence": round(float(np.mean([s.confidence for s in stickers])), 3),
-                        "detected_by_contour": detected,
                     }
                 )
             if key in (13, 10) and len(captures) == 6:
@@ -617,7 +614,7 @@ def run_app() -> None:
     while True:
         review_view = draw_review_ui(last_frame, review)
         cv2.imshow(WINDOW_NAME, review_view)
-        key = cv2.waitKey(0) & 0xFF
+        key = cv2.waitKeyEx(0)
         if key in (13, 10):
             review.cube_state, review.solution, review.error_message = evaluate_faces(review.faces, report)
             report.save(REPORT_PATH)

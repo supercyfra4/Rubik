@@ -47,7 +47,7 @@ Program jest zapisany w pliku [main.py](/Users/kamilkukla/Desktop/RUBIK/Piotr Ru
 
 ### 1. Akwizycja danych
 
-Program otwiera okno OpenCV i pokazuje podgląd na żywo. Program próbuje automatycznie wykryć całą widoczną ścianę kostki w kadrze, więc użytkownik nie musi utrzymywać kostki dokładnie w jednym stałym miejscu.
+Program otwiera okno OpenCV i pokazuje podgląd na żywo. Na środku obrazu rysowana jest stała siatka 3x3, w której użytkownik ustawia aktualnie skanowaną ścianę kostki.
 
 W aktualnej wersji ściany można skanować w dowolnej kolejności. Program identyfikuje ścianę na podstawie koloru centralnego pola, bo środek kostki nie zmienia swojego koloru.
 
@@ -71,12 +71,11 @@ W ramach raportu można analizować warunki brzegowe:
 Każda klatka przechodzi prosty pipeline:
 
 1. Rozmycie Gaussa (`GaussianBlur`) w celu lekkiego odszumienia.
-2. Konwersja z BGR do LAB i lokalne wyrównanie jasności kanału `L` przez CLAHE.
-3. Powrót do BGR oraz konwersja do HSV.
-4. Wykrycie największego czworokąta podobnego do ściany kostki.
-5. Transformacja perspektywiczna tej ściany do widoku top-down.
-6. Pobranie 9 regionów ROI z wnętrza pól siatki.
-7. Obliczenie średniej wartości BGR, HSV i LAB dla każdego pola.
+2. Prosta normalizacja balansu bieli metodą gray-world.
+3. Konwersja z BGR do LAB i lokalne wyrównanie jasności kanału `L` przez CLAHE.
+4. Powrót do BGR oraz konwersja do HSV.
+5. Pobranie 9 regionów ROI z wnętrza środkowej siatki 3x3.
+6. Obliczenie średniej wartości BGR, HSV i LAB dla każdego pola.
 
 Dlaczego HSV?
 
@@ -92,14 +91,14 @@ Program stosuje podejście klasyczne, bez sieci neuronowej.
 
 Detekcja działa w dwóch warstwach:
 
-- reguły HSV dla typowych przedziałów kolorów kostki,
-- fallback oparty o prostą metrykę odległości od referencyjnych punktów kolorów.
+- reguły HSV dla łatwiejszych przypadków,
+- fallback oparty o scoring względem prototypów kolorów w kilku przestrzeniach jednocześnie: HSV, LAB i znormalizowanych proporcjach RGB.
 
 Osobno obsługiwany jest kolor biały, bo jego najważniejszą cechą jest niskie nasycenie i wysoka jasność, a nie sam odcień.
 
 #### 3.2. Detekcja AR na żywo
 
-Każde z 9 pól jest kolorowane w overlayu AR od razu po wykryciu. Overlay jest rysowany na wykrytej ścianie kostki, a nie tylko w jednym sztywnym miejscu kadru. To pozwala wizualnie ocenić, czy algorytm czyta aktualną ścianę poprawnie jeszcze przed zapisaniem.
+Każde z 9 pól jest kolorowane w overlayu AR od razu po wykryciu. Overlay jest rysowany bezpośrednio w 9 stałych polach AR na środku kadru. To pozwala wizualnie ocenić, czy algorytm czyta aktualną ścianę poprawnie jeszcze przed zapisaniem.
 
 #### 3.3. Identyfikacja ściany po środku
 
@@ -169,6 +168,7 @@ Program generuje dwa typy wyjścia:
 - wybór urządzenia kamery przy uruchomieniu,
 - pełna siatka kostki widoczna w oknie,
 - tryb ręcznej korekty kolorów,
+- podgląd diagnostycznych wartości koloru dla środkowego pola,
 - finalny stan kostki dla solvera,
 - sekwencję ruchów rozwiązujących kostkę.
 
@@ -252,9 +252,9 @@ Przykładowe metryki do raportu:
 
 ## Ograniczenia obecnego MVP
 
-- Automatyczna detekcja ściany opiera się na klasycznej analizie konturów, więc może gubić się przy bardzo słabym kontraście tła.
+- Użytkownik musi nadal ustawiać ścianę kostki wewnątrz środkowej siatki 3x3.
 - Brak śledzenia stabilności kilku kolejnych klatek przed akwizycją.
-- Korekcja perspektywy jest uproszczona i zależy od jakości wykrytego konturu ściany.
+- Brak automatycznej korekcji perspektywy.
 - Brak uczenia maszynowego lub segmentacji semantycznej.
 - Program zakłada standardowy układ kolorów kostki `W/R/G/Y/O/B`.
 - Program zakłada, że skanowane ściany należą do jednej rzeczywistej kostki i nie ma dużych błędów klasyfikacji kolorów.
