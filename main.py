@@ -16,6 +16,7 @@ REPORT_PATH = Path("scan_report.json")
 REPORTS_DIR = Path("reports")
 EXPERIMENT_CONFIG_PATH = Path("experiment_config.json")
 GROUND_TRUTH_PATH = Path("ground_truth_faces.json")
+DISPLAY_FRAME_SIZE = (1280, 720)
 FACE_ORDER = ["U", "R", "F", "D", "L", "B"]
 COLOR_ORDER = ["W", "R", "G", "Y", "O", "B"]
 COLOR_TO_FACE = {"W": "U", "R": "R", "G": "F", "Y": "D", "O": "L", "B": "B"}
@@ -68,6 +69,10 @@ def open_camera_capture(camera_index: int) -> cv2.VideoCapture:
     if hasattr(cv2, "CAP_DSHOW"):
         return cv2.VideoCapture(camera_index, cv2.CAP_DSHOW)
     return cv2.VideoCapture(camera_index)
+
+
+def standardize_frame(frame: np.ndarray) -> np.ndarray:
+    return cv2.resize(frame, DISPLAY_FRAME_SIZE, interpolation=cv2.INTER_AREA)
 
 
 @dataclass
@@ -725,6 +730,7 @@ def capture_faces(
             ok, frame = cap.read()
             if not ok:
                 raise RuntimeError("Nie udalo sie odczytac klatki z kamery.")
+            frame = standardize_frame(frame)
             last_frame = frame.copy()
             stickers, polygons = extract_center_face(frame)
             scan_view = draw_scan_ui(frame, polygons, stickers, captures)
