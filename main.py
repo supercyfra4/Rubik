@@ -72,7 +72,18 @@ def open_camera_capture(camera_index: int) -> cv2.VideoCapture:
 
 
 def standardize_frame(frame: np.ndarray) -> np.ndarray:
-    return cv2.resize(frame, DISPLAY_FRAME_SIZE, interpolation=cv2.INTER_AREA)
+    target_width, target_height = DISPLAY_FRAME_SIZE
+    source_height, source_width = frame.shape[:2]
+    scale = min(target_width / source_width, target_height / source_height)
+    resized_width = max(1, int(round(source_width * scale)))
+    resized_height = max(1, int(round(source_height * scale)))
+    resized = cv2.resize(frame, (resized_width, resized_height), interpolation=cv2.INTER_AREA)
+
+    canvas = np.full((target_height, target_width, 3), BG_COLOR, dtype=np.uint8)
+    offset_x = (target_width - resized_width) // 2
+    offset_y = (target_height - resized_height) // 2
+    canvas[offset_y:offset_y + resized_height, offset_x:offset_x + resized_width] = resized
+    return canvas
 
 
 @dataclass
