@@ -86,6 +86,13 @@ def standardize_frame(frame: np.ndarray) -> np.ndarray:
     return canvas
 
 
+def window_was_closed() -> bool:
+    try:
+        return cv2.getWindowProperty(WINDOW_NAME, cv2.WND_PROP_VISIBLE) < 1
+    except Exception:
+        return True
+
+
 @dataclass
 class StickerReading:
     bgr: list[float]
@@ -233,6 +240,8 @@ def choose_camera_index_ui() -> int:
 
         cv2.imshow(WINDOW_NAME, canvas)
         key = cv2.waitKeyEx(0)
+        if window_was_closed():
+            raise KeyboardInterrupt
         if key in (ord("q"), 27):
             raise KeyboardInterrupt
         if key in (13, 10):
@@ -747,6 +756,8 @@ def capture_faces(
             scan_view = draw_scan_ui(frame, polygons, stickers, captures)
             cv2.imshow(WINDOW_NAME, scan_view)
             key = cv2.waitKeyEx(1)
+            if window_was_closed():
+                raise KeyboardInterrupt
 
             if key in (ord("q"), 27):
                 raise KeyboardInterrupt
@@ -829,6 +840,12 @@ def run_app() -> None:
             review_view = draw_review_ui(last_frame, review)
             cv2.imshow(WINDOW_NAME, review_view)
             key = cv2.waitKeyEx(0)
+            if window_was_closed():
+                latest_report_path, archive_report_path = build_report_paths(report)
+                report.save(latest_report_path)
+                report.save(archive_report_path)
+                cv2.destroyAllWindows()
+                return
             if key in (13, 10):
                 review.faces, review.cube_state, review.solution, review.error_message = evaluate_faces(review.faces, report, ground_truth)
                 latest_report_path, archive_report_path = build_report_paths(report)
