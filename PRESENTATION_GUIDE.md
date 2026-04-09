@@ -304,7 +304,446 @@ Jesli bedzie malo czasu, najkrotsza sensowna wersja opisu projektu brzmi:
 - `scan_report.json` - ostatni zapisany raport
 - `reports/` - archiwum kolejnych raportow
 
-## 20. Ostatnia checklista przed zajeciami
+## 20. Technicznie: z czego sklada sie kod
+
+Calosc logiki programu znajduje sie w pliku `main.py`. Kod jest podzielony funkcjonalnie na kilka warstw:
+
+- konfiguracja i stale,
+- struktury danych,
+- obsluga kamery i okna OpenCV,
+- preprocessing obrazu,
+- ekstrakcja danych z siatki 3x3,
+- klasyfikacja kolorow,
+- rekonstrukcja stanu kostki i solver,
+- UI skanowania i review,
+- zapis raportu.
+
+### 20.1. Uzyte biblioteki
+
+Program korzysta z trzech glownych bibliotek:
+
+- `opencv-python (cv2)` - obsluga kamery, przetwarzanie obrazu, rysowanie interfejsu,
+- `numpy` - operacje na tablicach obrazu i obliczenia srednich wartosci,
+- `kociemba` - solver kostki Rubika, ktory przyjmuje stan kostki i zwraca sekwencje ruchow.
+
+Dodatkowo wykorzystywane sa:
+
+- `json` - zapis raportow,
+- `time` - znaczniki czasu,
+- `pathlib.Path` - obsluga sciezek do plikow,
+- `dataclasses` - czytelna definicja struktur danych,
+- `itertools.product` - brute-force orientacji scian.
+
+### 20.2. Stale i konfiguracja
+
+Na poczatku pliku zdefiniowane sa stale:
+
+- `WINDOW_NAME` - nazwa okna OpenCV,
+- `REPORT_PATH`, `REPORTS_DIR` - sciezki do raportow,
+- `EXPERIMENT_CONFIG_PATH`, `GROUND_TRUTH_PATH` - pliki konfiguracyjne,
+- `DISPLAY_FRAME_SIZE` - docelowy rozmiar roboczy klatki,
+- `FACE_ORDER`, `COLOR_ORDER` - kolejnosc scian i kolorow,
+- `COLOR_TO_FACE`, `FACE_TO_COLOR` - mapowanie kolorow na sciany solvera,
+- stale kolorystyczne i czcionki do rysowania UI.
+
+To sa elementy, ktore definiuja zachowanie calego programu bez rozbijania go na osobny plik konfiguracyjny aplikacji.
+
+### 20.3. Struktury danych
+
+W kodzie sa trzy podstawowe dataclass:
+
+- `StickerReading`
+- `FaceCapture`
+- `ScanReport`
+
+`StickerReading` przechowuje odczyt jednego pola:
+
+- `bgr`
+- `hsv`
+- `lab`
+- `color_code`
+- `confidence`
+
+`FaceCapture` przechowuje zapis jednej calej sciany:
+
+- kolor srodka,
+- liste 9 stickerow,
+- czas zapisu,
+- srednia jasnosc i nasycenie.
+
+`ScanReport` to kontener na caly raport badawczy:
+
+- metadane eksperymentu,
+- dane proby,
+- wszystkie zapisane capture,
+- wynik klasyfikacji,
+- dane solvera,
+- metryki,
+- notatki.
+
+Jest tez `ReviewState`, ktory sluzy tylko do obslugi trybu review:
+
+- aktualne sciany,
+- rozwiazanie,
+- cube state,
+- blad,
+- indeks wybranej sciany,
+- indeks zaznaczonego pola.
+
+## 21. Technicznie: przeplyw wykonania programu
+
+Glowny punkt startowy to funkcja `main()`. Jej rola jest bardzo prosta:
+
+- uruchamia `run_app()`,
+- przechwytuje `KeyboardInterrupt`,
+- zamyka okna OpenCV przy bledzie lub przerwaniu.
+
+Wlasciwa logika zaczyna sie w `run_app()`.
+
+### 21.1. `run_app()`
+
+To glowna funkcja sterujaca calym programem. Robi kolejno:
+
+1. konfiguruje logowanie OpenCV,
+2. tworzy okno i ustawia jego rozmiar,
+3. tworzy obiekt raportu `ScanReport`,
+4. laduje `experiment_config.json`,
+5. opcjonalnie laduje `ground_truth_faces.json`,
+6. uruchamia ekran wyboru kamery,
+7. przechodzi do skanowania,
+8. po zebraniu 6 scian uruchamia review,
+9. zapisuje raport.
+
+To jest centralny "kontroler" aplikacji.
+
+### 21.2. `choose_camera_index_ui()`
+
+Ta funkcja odpowiada za pierwszy ekran programu. Najpierw korzysta z `list_available_cameras()`, aby sprawdzic, ktore indeksy kamer sa aktywne. Potem rysuje proste menu wyboru kamery i reaguje na klawisze:
+
+- strzalki,
+- `W/S`,
+- `ENTER`,
+- `Q/ESC`,
+- zamkniecie okna.
+
+Technicznie to zwykle okno OpenCV, na ktorym recznie rysowane sa prostokaty i teksty.
+
+### 21.3. `capture_faces()`
+
+To glowna petla skanowania. Dziala tak:
+
+- otwiera kamere,
+- w petli czyta kolejne klatki,
+- standaryzuje klatke przez `standardize_frame()`,
+- pobiera odczyt 9 pol przez `extract_center_face()`,
+- rysuje UI przez `draw_scan_ui()`,
+- reaguje na `SPACJA`, `R`, `ENTER`, `Q`, `ESC`.
+
+Po `SPACJI` tworzony jest `FaceCapture`, a jego dane sa dopisywane do raportu.
+
+Po `ENTER`, jesli zeskanowano 6 scian, funkcja zwraca dane do `run_app()`.
+
+## 22. Technicznie: obsluga kamery i klatki
+
+### 22.1. `configure_opencv_logging()`
+
+Ta funkcja wycisza logi OpenCV, zeby ograniczyc komunikaty z backendow video.
+
+### 22.2. `open_camera_capture()`
+
+Na Windows program probuje otwierac kamery przez `CAP_DSHOW` (`DirectShow`), co ogranicza problemy z niektorymi backendami i komunikatami diagnostycznymi.
+
+### 22.3. `standardize_frame()`
+
+Ta funkcja jest bardzo wazna z punktu widzenia spojnosc UI. Nie rozciaga obrazu na sile, tylko:
+
+- oblicza skale z zachowaniem proporcji,
+- zmienia rozmiar obrazu,
+- wkleja go na tlo o stalej wielkosci `1280x720`.
+
+Dzieki temu na roznych kamerach uklad elementow jest taki sam, a sam obraz nie jest zdeformowany.
+
+### 22.4. `window_was_closed()`
+
+Sprawdza, czy uzytkownik zamknal okno systemowym `X`. To pozwala traktowac zamkniecie okna tak samo jak `Q`.
+
+## 23. Technicznie: preprocessing
+
+Preprocessing jest realizowany glownie przez dwie funkcje:
+
+- `normalize_frame()`
+- `gray_world_balance()`
+
+### 23.1. `normalize_frame()`
+
+To glowna funkcja przetwarzania obrazu przed klasyfikacja. Wykonuje:
+
+1. `GaussianBlur(frame, (5,5), 0)`
+2. balans bieli przez `gray_world_balance()`
+3. konwersje do `LAB`
+4. CLAHE na kanale `L`
+5. powrot do `BGR`
+6. dodatkowo konwersje do `HSV`
+
+Funkcja zwraca jednoczesnie:
+
+- `normalized_bgr`
+- `hsv`
+- `normalized_lab`
+
+To pozwala klasyfikatorowi pracowac na kilku przestrzeniach barw naraz.
+
+### 23.2. `gray_world_balance()`
+
+To prosta implementacja normalizacji balansu bieli:
+
+- liczone sa srednie wartosci kanalow,
+- wyznaczana jest wspolna wartosc szarosci,
+- kazdy kanal jest skalowany tak, aby zblizyc srednie do wspolnej wartosci.
+
+To nie jest zaawansowany balans bieli, ale na etapie POC wystarcza jako szybka kompensacja roznych dominant barwnych.
+
+## 24. Technicznie: lokalizacja i ekstrakcja pola
+
+### 24.1. `build_center_grid()`
+
+Ta funkcja wyznacza 9 prostokatow siatki 3x3 na srodku obrazu. Rozmiar pola zalezy od wymiarow klatki, ale jest liczony deterministycznie.
+
+To oznacza, ze program nie wykrywa kostki w calej scenie. Zalozenie jest prostsze: uzytkownik ustawia sciane kostki w stalym obszarze.
+
+### 24.2. `extract_stickers_from_rects()`
+
+To funkcja, ktora:
+
+- bierze wyliczone prostokaty,
+- wykonuje preprocessing calej klatki,
+- dla kazdego prostokata wycina wewnetrzny margines ROI,
+- liczy srednie wartosci BGR, HSV i LAB,
+- uruchamia klasyfikacje przez `classify_color()`,
+- zwraca liste `StickerReading`.
+
+### 24.3. `extract_center_face()`
+
+To wygodna funkcja laczaca dwa kroki:
+
+- budowe siatki,
+- ekstrakcje stickerow.
+
+Oprocz listy odczytow zwraca tez wielokaty potrzebne do rysowania overlayu.
+
+## 25. Technicznie: klasyfikacja kolorow
+
+Najwazniejsza funkcja logiczna to `classify_color()`.
+
+Jej dzialanie jest wieloetapowe:
+
+1. pobiera srednie wartosci `BGR`, `HSV`, `LAB`,
+2. liczy pomocnicze cechy, np. roznice miedzy kanalami,
+3. sprawdza reguly dla prostych przypadkow,
+4. sprawdza dodatkowe warunki dla trudnych klas,
+5. jesli trzeba, uruchamia fallback oparty na scorowaniu.
+
+To nie jest model uczony, tylko klasyfikator ekspercki.
+
+Najwazniejsze decyzje:
+
+- bialy jest rozpoznawany glownie po wysokiej jasnosci i niskim nasyceniu,
+- zielony i niebieski po dominacji odpowiednich kanalow,
+- zolty po polaczeniu wysokiego czerwonego i zielonego oraz slabszego niebieskiego,
+- czerwony i pomaranczowy sa rozrozniane bardziej szczegolowo, z wykorzystaniem `hue`, relacji kanalow oraz `LAB`.
+
+Na koncu funkcja zwraca:
+
+- kod koloru,
+- confidence.
+
+## 26. Technicznie: rysowanie UI
+
+Wizualna warstwa programu jest w calosci rysowana recznie przez OpenCV.
+
+Najwazniejsze funkcje:
+
+- `draw_polygon_overlay()`
+- `draw_face_preview()`
+- `draw_cube_net()`
+- `draw_scan_ui()`
+- `draw_review_ui()`
+
+### 26.1. `draw_polygon_overlay()`
+
+Koloruje na polprzezroczysto 9 pol analizowanej siatki zgodnie z aktualna predykcja.
+
+### 26.2. `draw_face_preview()`
+
+Rysuje mala siatke 3x3 dla jednej sciany.
+
+### 26.3. `draw_cube_net()`
+
+Rysuje cala rozwinięta siatke kostki po prawej stronie okna. To pozwala na bieżąco obserwowac, ktore sciany zostaly juz zapisane.
+
+### 26.4. `draw_scan_ui()`
+
+Buduje ekran skanowania:
+
+- podglad z overlayem,
+- stan zapisanych scian,
+- infobox z instrukcjami i `CENTER BGR`.
+
+### 26.5. `draw_review_ui()`
+
+Buduje ekran review:
+
+- panel po lewej stronie,
+- instrukcje sterowania,
+- podglad calej siatki kostki,
+- rozwiazanie albo komunikat bledu.
+
+## 27. Technicznie: rekonstrukcja stanu kostki
+
+Po zeskanowaniu 6 scian program przechodzi od rozpoznanych kolorow do stanu kostki.
+
+Najwazniejsze funkcje:
+
+- `build_face_results()`
+- `build_cube_state()`
+- `orient_results()`
+- `evaluate_faces()`
+
+### 27.1. `build_face_results()`
+
+Buduje wynik dla kazdej sciany na podstawie zapisanych `FaceCapture`.
+
+Logika:
+
+- bierze sciane po kolorze srodka,
+- mapuje kolory na etykiety solvera,
+- wymusza poprawna etykiete centrum,
+- tworzy reprezentacje 9 pol.
+
+### 27.2. `build_cube_state()`
+
+Laczy 6 scian w jeden string 54 znakow zgodnie z kolejnoscia `U R F D L B`.
+
+To jest dokladnie format, ktorego oczekuje biblioteka `kociemba`.
+
+### 27.3. `orient_results()`
+
+To funkcja od brute-force orientacji. Dla kazdej sciany sprawdza wszystkie 4 obroty i testuje kombinacje:
+
+- `0`
+- `90`
+- `180`
+- `270`
+
+Jesli znajdzie konfiguracje akceptowana przez solver, zapisuje notatki diagnostyczne i zwraca poprawiona orientacje.
+
+### 27.4. `evaluate_faces()`
+
+To glowna funkcja walidacji i rozwiazywania.
+
+Najpierw probuje bezposrednio:
+
+- zlozyc `cube_state`,
+- uruchomic `kociemba.solve()`.
+
+Jesli to sie nie uda, przechodzi do `orient_results()`.
+
+Jesli brute-force odzyska poprawna orientacje:
+
+- aktualizowany jest wynik,
+- zapisuje sie `solution`,
+- raport dostaje status `ok`.
+
+Jesli nie:
+
+- raport dostaje status `invalid_state`,
+- zapisuje sie komunikat bledu,
+- review nadal dziala.
+
+## 28. Technicznie: review i reczna korekta
+
+Tryb review jest obslugiwany przez:
+
+- `ReviewState`
+- `build_review_state()`
+- `handle_review_key()`
+- `draw_review_ui()`
+
+`build_review_state()` tworzy poczatkowy stan review na podstawie capture.
+
+`handle_review_key()` obsluguje:
+
+- poruszanie po polach,
+- zmiane sciany,
+- reczna edycje koloru,
+- wyjscie z review,
+- powrot do skanowania.
+
+Po kazdej recznej zmianie funkcja od razu ponownie uruchamia `evaluate_faces()`, dzieki czemu wynik solvera i blad stanu sa aktualizowane na biezaco.
+
+## 29. Technicznie: raportowanie i pliki JSON
+
+Raportowanie opiera sie glownie na:
+
+- `load_optional_json()`
+- `normalize_ground_truth_faces()`
+- `attach_metrics()`
+- `build_report_paths()`
+- `ScanReport.save()`
+
+### 29.1. `load_optional_json()`
+
+Bezpiecznie laduje opcjonalne pliki JSON, np. konfiguracje eksperymentu.
+
+### 29.2. `normalize_ground_truth_faces()`
+
+Sprawdza, czy ground truth ma oczekiwany format 6 scian po 9 etykiet kazda.
+
+### 29.3. `attach_metrics()`
+
+Buduje metryki raportu:
+
+- liczbe capture,
+- srednia confidence,
+- preprocess_variant,
+- ewentualnie metryki klasyfikacji, jesli istnieje ground truth.
+
+### 29.4. `build_report_paths()`
+
+Tworzy dwie sciezki:
+
+- jedna do `scan_report.json`,
+- druga do zarchiwizowanego pliku w `reports/`.
+
+Nazwa raportu zawiera:
+
+- `trial_id`,
+- `scene_label`,
+- `lighting_condition`,
+- timestamp.
+
+### 29.5. `ScanReport.save()`
+
+Serializuje raport do JSON i zapisuje go na dysk.
+
+## 30. Technicznie: metryki i analiza badan
+
+Jesli dostepny jest `ground_truth_faces.json`, program moze policzyc metryki przez:
+
+- `compute_multiclass_metrics()`
+
+Ta funkcja zwraca m.in.:
+
+- liczbe wszystkich stickerow,
+- liczbe poprawnych i blednych klasyfikacji,
+- `sticker_accuracy`,
+- `face_accuracy`,
+- confusion matrix,
+- `tp`, `fp`, `fn` dla klas.
+
+To jest techniczna podstawa waszych badan opisanych w sprawozdaniu.
+
+## 31. Ostatnia checklista przed zajeciami
 
 - Program sie uruchamia
 - Kamera jest wykrywana
