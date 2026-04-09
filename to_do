@@ -1,14 +1,3 @@
-do zrobienia:
-
-- poprawic dalsze strojenie klasyfikacji kolorow, glownie czerwony vs pomaranczowy, na podstawie realnych odczytow z kamerki
-- uproscic i dopracowac UI review, zeby reczna korekta byla szybsza i bardziej intuicyjna
-- przemyslec lepsze logowanie / zapis diagnostycznych odczytow kolorow do raportu
-
-problem do rozwiazania:
-
-- brute force orientacji scian czasem znajduje wiecej niz jedna poprawna mozliwosc ukladu
-- sam solver potwierdza legalnosc stanu, ale nie zawsze daje jednoznaczna orientacje lokalna kazdej sciany
-- trzeba dodac sposob usuwania tej niejednoznacznosci, np.:
-  - wymuszona orientacja przy skanie (strzalka "gora" na overlayu)
-  - skanowanie kolejnych scian wzgledem poprzedniej bez zmiany orientacji kostki
-  - deterministyczny wybor jednej konfiguracji sposrod wielu poprawnych
+-zebrać dataset do badań
+-brak preprocessingu vs jakiś jeden (robi sie spacją 2 skanowania na raz i jakoś sprawdzamy które zadziałało)
+-
