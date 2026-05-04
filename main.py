@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from itertools import product
 from pathlib import Path
@@ -22,6 +23,17 @@ COLOR_ORDER = ["W", "R", "G", "Y", "O", "B"]
 COLOR_TO_FACE = {"W": "U", "R": "R", "G": "F", "Y": "D", "O": "L", "B": "B"}
 FACE_TO_COLOR = {value: key for key, value in COLOR_TO_FACE.items()}
 COLOR_NAMES = {"W": "WHITE", "R": "RED", "G": "GREEN", "Y": "YELLOW", "O": "ORANGE", "B": "BLUE"}
+COLOR_NAMES_PL = {"W": "bialym", "R": "czerwonym", "G": "zielonym", "Y": "zoltym", "O": "pomaranczowym", "B": "niebieskim"}
+SCAN_ORDER = ["W", "R", "G", "Y", "O", "B"]
+SCAN_GUIDES = {
+    "W": {"top": "B", "right": "R", "hint": "biala do kamery, niebieski center u gory"},
+    "R": {"top": "W", "right": "B", "hint": "czerwona do kamery, bialy center u gory"},
+    "G": {"top": "W", "right": "R", "hint": "zielona do kamery, bialy center u gory"},
+    "Y": {"top": "G", "right": "R", "hint": "zolta do kamery, zielony center u gory"},
+    "O": {"top": "W", "right": "G", "hint": "pomaranczowa do kamery, bialy center u gory"},
+    "B": {"top": "W", "right": "O", "hint": "niebieska do kamery, bialy center u gory"},
+}
+STABILIZATION_WINDOW = 7
 PREPROCESS_VARIANT = "balanced_clahe"
 PREPROCESS_DESCRIPTION = "Gaussian blur + gray-world + CLAHE"
 FONT_TITLE = cv2.FONT_HERSHEY_DUPLEX
@@ -38,6 +50,7 @@ ARROW_LEFT = {81, 2424832}
 ARROW_UP = {82, 2490368}
 ARROW_RIGHT = {83, 2555904}
 ARROW_DOWN = {84, 2621440}
+UNDO_KEYS = {8, ord("z"), ord("Z")}
 DRAW_COLORS = {
     "W": (245, 245, 245),
     "R": (0, 0, 255),
@@ -274,12 +287,94 @@ def gray_world_balance(frame: np.ndarray) -> np.ndarray:
     return np.clip(balanced, 0, 255).astype(np.uint8)
 
 
+def hue_distance(h1: float, h2: float) -> float:
+    diff = abs(h1 - h2) % 180.0
+    return min(diff, 180.0 - diff)
+
+
+def circular_hue_mean(hues: np.ndarray) -> float:
+    angles = hues.astype(np.float32) * (2.0 * np.pi / 180.0)
+    sin_mean = float(np.sin(angles).mean())
+    cos_mean = float(np.cos(angles).mean())
+    angle = np.arctan2(sin_mean, cos_mean)
+    if angle < 0:
+        angle += 2.0 * np.pi
+    return float(angle * 180.0 / (2.0 * np.pi))
+
+
+def representative_roi_values(
+    roi_bgr: np.ndarray,
+    roi_hsv: np.ndarray,
+    roi_lab: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    bgr = np.median(roi_bgr.reshape(-1, 3), axis=0)
+    lab = np.median(roi_lab.reshape(-1, 3), axis=0)
+    hsv_pixels = roi_hsv.reshape(-1, 3)
+    hsv = np.array(
+        [
+            circular_hue_mean(hsv_pixels[:, 0]),
+            float(np.median(hsv_pixels[:, 1])),
+            float(np.median(hsv_pixels[:, 2])),
+        ],
+        dtype=np.float32,
+    )
+    return bgr, hsv, lab
+
+
+def score_margin_confidence(scores: dict[str, float], low: float = 0.45, high: float = 0.92) -> tuple[str, float]:
+    label = min(scores, key=scores.get)
+    sorted_scores = sorted(scores.values())
+    margin = sorted_scores[1] - sorted_scores[0] if len(sorted_scores) > 1 else 0.0
+    confidence = max(low, min(high, low + margin / 75.0))
+    return label, confidence
+
+
+def warm_color_scores(blue: float, green: float, red: float, h: float, a: float, b: float) -> dict[str, float]:
+    total = max(red + green + blue, 1.0)
+    red_ratio = red / total
+    green_ratio = green / total
+    return {
+        "Y": abs(a - 104) * 1.15 + abs(b - 207) * 0.8 + hue_distance(h, 33) * 1.1 + abs(red_ratio - 0.46) * 85 + abs(green_ratio - 0.49) * 85,
+        "O": abs(a - 146) * 1.0 + abs(b - 192) * 0.75 + hue_distance(h, 19) * 0.8 + abs(red_ratio - 0.58) * 70 + abs(green_ratio - 0.37) * 70,
+        "R": abs(a - 183) * 1.05 + abs(b - 172) * 0.7 + min(hue_distance(h, 3), hue_distance(h, 178)) * 0.45 + abs(red_ratio - 0.70) * 70 + abs(green_ratio - 0.18) * 55,
+    }
+
+
+def classify_warm_color(blue: float, green: float, red: float, h: float, s: float, v: float, a: float, b: float) -> tuple[str, float]:
+    red_hue = h >= 170 or h <= 8
+
+    # Zimne swiatlo potrafi przesunac pomaranczowy w okolice czerwonego hue.
+    # LAB zwykle nadal zostawia go mniej "magenta" niz prawdziwy czerwony.
+    if red_hue and 145 <= a <= 176 and b >= 155 and green >= 20 and red - green < 155:
+        return "O", 0.78
+
+    scores = warm_color_scores(blue, green, red, h, a, b)
+    if red_hue and a < 178 and b >= 155 and green >= 20:
+        scores["R"] += 18
+        scores["O"] -= 8
+    label, confidence = score_margin_confidence(scores, low=0.52, high=0.96)
+    if s < 80 or v < 80:
+        confidence = min(confidence, 0.72)
+    return label, confidence
+
+
+def is_cool_white_candidate(blue: float, green: float, red: float, s: float, v: float, a: float, b: float) -> bool:
+    channel_span = max(red, green, blue) - min(red, green, blue)
+    min_warm_channel = min(red, green)
+    return (
+        v > 125
+        and min_warm_channel > 85
+        and s < 155
+        and abs(a - 128) < 26
+        and b > 88
+        and channel_span < 125
+    )
+
+
 def classify_color(bgr: np.ndarray, hsv: np.ndarray, lab: np.ndarray) -> tuple[str, float]:
     blue = float(bgr[0])
     green = float(bgr[1])
     red = float(bgr[2])
-    rg_diff = red - green
-    rb_diff = red - blue
     h = float(hsv[0])
     s = float(hsv[1])
     v = float(hsv[2])
@@ -287,61 +382,47 @@ def classify_color(bgr: np.ndarray, hsv: np.ndarray, lab: np.ndarray) -> tuple[s
     b = float(lab[2])
 
     brightness = (red + green + blue) / 3.0
+    channel_span = max(red, green, blue) - min(red, green, blue)
 
-    # Reguly BGR dla najbardziej jednoznacznych przypadkow.
+    # Reguly dla najbardziej jednoznacznych przypadkow.
     if brightness > 150 and s < 60 and abs(red - green) < 45 and abs(red - blue) < 45:
         return "W", 0.92
+
+    # W zimnym/slabym swietle biel moze miec niebieska dominante, ale nadal ma jasne R i G.
+    if is_cool_white_candidate(blue, green, red, s, v, a, b):
+        return "W", 0.86
 
     if green > 150 and green > red + 35 and green > blue + 35:
         return "G", 0.9
 
-    if blue > 145 and blue > red + 45 and blue > green + 25:
+    if blue > 145 and blue > red + 45 and blue > green + 25 and s > 105 and b < 118 and red < 140:
         return "B", 0.92
 
-    if red > 150 and green > 130 and blue < 120 and abs(red - green) < 70:
-        return "Y", 0.88
-
-    # Rozroznienie czerwonego i pomaranczowego wymaga dodatkowych warunkow.
-    if red > 120 and red > blue + 35 and s > 70:
-        # Odcien jest tutaj najsilniejszym sygnalem rozdzielajacym.
-        if h >= 170 or h <= 6:
-            return "R", 0.96
-        if 9 <= h <= 24 and green >= 85:
-            return "O", 0.96
-
-        # W strefie przejsciowej pomocna jest relacja miedzy kanalem czerwonym i zielonym.
-        if green >= 95 and rg_diff <= 125:
-            return "O", 0.88
-        if green <= 80 and rg_diff >= 135:
-            return "R", 0.88
-
-        # Dodatkowe rozstrzygniecie w przestrzeni LAB.
-        if b >= 170 and green > 90:
-            return "O", 0.8
-        if a >= 165 and green < 85:
-            return "R", 0.8
+    # Zolty, pomaranczowy i czerwony sa najbardziej wrazliwe na slabsze swiatlo.
+    if red > 110 and red > blue + 30 and s > 70 and (green > 70 or a > 150):
+        return classify_warm_color(blue, green, red, h, s, v, a, b)
 
     # Reguly pomocnicze HSV/LAB dla pozostalych kolorow.
     if s < 70 and v > 120 and abs(a - 128) < 18 and abs(b - 128) < 22:
         return "W", 0.78
 
-    if 18 <= h <= 42 and s > 75 and v > 90:
+    if 22 <= h <= 45 and s > 75 and v > 90 and a < 130 and b > 175:
         return "Y", 0.76
 
     if 38 <= h <= 92 and s > 65 and green >= red and green >= blue:
         return "G", 0.74
 
-    if 95 <= h <= 145 and s > 65 and blue >= red and blue >= green:
+    if 95 <= h <= 145 and s > 85 and blue >= red and blue >= green and b < 125:
         return "B", 0.78
 
     # Fallback oparty na prostym scorowaniu odleglosci od prototypow kolorow.
     fallback_scores = {
-        "W": abs(s - 25) * 1.3 + abs(v - 220) * 0.5 + abs(a - 128) * 0.8 + abs(b - 128) * 0.8,
-        "Y": abs(h - 30) * 2.6 + abs(red - green) * 0.5 + abs(blue - 60) * 0.4,
-        "O": abs(h - 15) * 2.4 + abs(green - 120) * 0.45 + abs(red - 210) * 0.2,
-        "R": min(abs(h - 0), abs(h - 179)) * 2.6 + abs(green - 70) * 0.4 + abs(red - 190) * 0.2 + abs(a - 170) * 0.55,
+        "W": max(0, s - 90) * 1.0 + max(0, 135 - v) * 0.5 + abs(a - 128) * 1.1 + max(0, 95 - b) * 1.0 + channel_span * 0.35,
+        "Y": abs(a - 104) * 1.0 + abs(b - 207) * 0.8 + hue_distance(h, 33) * 1.2,
+        "O": abs(a - 146) * 0.95 + abs(b - 192) * 0.75 + hue_distance(h, 19) * 0.85,
+        "R": abs(a - 183) * 1.0 + abs(b - 172) * 0.7 + min(hue_distance(h, 3), hue_distance(h, 178)) * 0.55,
         "G": abs(h - 60) * 2.2 + abs(green - 170) * 0.25,
-        "B": abs(h - 110) * 2.2 + abs(blue - 170) * 0.25,
+        "B": hue_distance(h, 108) * 1.35 + max(0, b - 120) * 1.2 + max(0, red - 135) * 0.7 + max(0, 95 - s) * 0.8 + abs(blue - 185) * 0.16,
     }
     label = min(fallback_scores, key=fallback_scores.get)
     sorted_scores = sorted(fallback_scores.values())
@@ -372,11 +453,9 @@ def extract_stickers_from_rects(frame: np.ndarray, rects: list[tuple[int, int, i
         roi_bgr = normalized_bgr[y + margin:y + h - margin, x + margin:x + w - margin]
         roi_hsv = hsv_frame[y + margin:y + h - margin, x + margin:x + w - margin]
         roi_lab = lab_frame[y + margin:y + h - margin, x + margin:x + w - margin]
-        bgr_mean = roi_bgr.mean(axis=(0, 1))
-        hsv_mean = roi_hsv.mean(axis=(0, 1))
-        lab_mean = roi_lab.mean(axis=(0, 1))
-        color_code, confidence = classify_color(bgr_mean, hsv_mean, lab_mean)
-        stickers.append(StickerReading(bgr_mean.tolist(), hsv_mean.tolist(), lab_mean.tolist(), color_code, confidence))
+        bgr_value, hsv_value, lab_value = representative_roi_values(roi_bgr, roi_hsv, roi_lab)
+        color_code, confidence = classify_color(bgr_value, hsv_value, lab_value)
+        stickers.append(StickerReading(bgr_value.tolist(), hsv_value.tolist(), lab_value.tolist(), color_code, confidence))
     return stickers
 
 
@@ -387,6 +466,57 @@ def extract_center_face(frame: np.ndarray) -> tuple[list[StickerReading], list[n
     for x, y, w, h in rects:
         polygons.append(np.array([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], dtype=np.int32))
     return stickers, polygons
+
+
+def aggregate_sticker_history(history: list[list[StickerReading]]) -> list[StickerReading]:
+    if not history:
+        return []
+
+    aggregated: list[StickerReading] = []
+    for idx in range(len(history[-1])):
+        bgr_values = np.array([frame_stickers[idx].bgr for frame_stickers in history], dtype=np.float32)
+        hsv_values = np.array([frame_stickers[idx].hsv for frame_stickers in history], dtype=np.float32)
+        lab_values = np.array([frame_stickers[idx].lab for frame_stickers in history], dtype=np.float32)
+        bgr = np.median(bgr_values, axis=0)
+        hsv = np.array(
+            [
+                circular_hue_mean(hsv_values[:, 0]),
+                float(np.median(hsv_values[:, 1])),
+                float(np.median(hsv_values[:, 2])),
+            ],
+            dtype=np.float32,
+        )
+        lab = np.median(lab_values, axis=0)
+        color_code, confidence = classify_color(bgr, hsv, lab)
+        aggregated.append(StickerReading(bgr.tolist(), hsv.tolist(), lab.tolist(), color_code, confidence))
+    return aggregated
+
+
+def next_scan_color(captures: dict[str, FaceCapture]) -> str | None:
+    for color in SCAN_ORDER:
+        if color not in captures:
+            return color
+    return None
+
+
+def force_center_color(stickers: list[StickerReading], center_color: str) -> list[StickerReading]:
+    forced = list(stickers)
+    center = forced[4]
+    forced[4] = StickerReading(center.bgr, center.hsv, center.lab, center_color, max(center.confidence, 0.99))
+    return forced
+
+
+def undo_last_capture(captures: dict[str, FaceCapture], report: ScanReport) -> str | None:
+    for color in reversed(SCAN_ORDER):
+        if color not in captures:
+            continue
+        del captures[color]
+        for idx in range(len(report.captures) - 1, -1, -1):
+            if report.captures[idx].get("center_color") == color:
+                del report.captures[idx]
+                break
+        return color
+    return None
 
 
 def face_preview(stickers: list[StickerReading]) -> list[str]:
@@ -444,6 +574,9 @@ def draw_scan_ui(
     polygons: list[np.ndarray],
     stickers: list[StickerReading],
     captures: dict[str, FaceCapture],
+    expected_center: str | None,
+    stabilized_frames: int,
+    status_message: str | None = None,
 ) -> np.ndarray:
     canvas = frame.copy()
     draw_polygon_overlay(canvas, polygons, stickers)
@@ -454,22 +587,64 @@ def draw_scan_ui(
     center_color = stickers[4].color_code
     center = stickers[4]
     cb, cg, cr = [int(round(value)) for value in center.bgr]
-    cv2.rectangle(canvas, (16, 16), (760, 202), PANEL_COLOR, -1)
-    cv2.rectangle(canvas, (16, 16), (760, 202), (56, 68, 82), 1)
-    cv2.putText(canvas, "Tryb skanowania", (32, 46), FONT_TITLE, 0.74, TEXT_MAIN, 1, cv2.LINE_AA)
+    center_status = "OK" if expected_center is None or center_color == expected_center else f"wykryto {center_color}"
+    panel_x = 14
+    panel_y = 14
+    panel_w = 292
+    panel_h = 536
+    banner_color = DRAW_COLORS.get(expected_center or center_color, ACCENT)
+    cv2.rectangle(canvas, (panel_x, panel_y), (panel_x + panel_w, panel_y + panel_h), PANEL_COLOR, -1)
+    cv2.rectangle(canvas, (panel_x, panel_y), (panel_x + panel_w, panel_y + panel_h), banner_color, 2)
+    cv2.putText(canvas, "Skanowanie", (panel_x + 16, panel_y + 34), FONT_TITLE, 0.62, TEXT_MAIN, 1, cv2.LINE_AA)
+    guide = SCAN_GUIDES.get(expected_center or "")
     lines = [
-        f"Srodek: {center_color} / {COLOR_NAMES[center_color]} | stala siatka 3x3",
-        "SPACJA = zapisz sciane, R = reset, ENTER = review po 6 scianach, Q = wyjdz",
-        "Ustaw srodek skanowanej sciany w obrebie 9 pol AR na srodku kadru.",
-        f"Zapisane: {' '.join(color for color in COLOR_ORDER if color in captures) or 'brak'}",
-        f"Preprocessing: {PREPROCESS_VARIANT} | {PREPROCESS_DESCRIPTION}",
-        f"CENTER BGR=({cb},{cg},{cr})",
+        "TERAZ:",
+        f"{COLOR_NAMES[expected_center] if expected_center else 'KOMPLET'}",
+        f"centrum: {COLOR_NAMES[expected_center] if expected_center else '-'}",
+        f"gora: {COLOR_NAMES[guide['top']] if guide else '-'}",
+        f"prawo: {COLOR_NAMES[guide['right']] if guide else '-'}",
+        "",
+        f"Srodek: {center_color}",
+        f"Status: {center_status}",
+        f"Stabil.: {stabilized_frames}/{STABILIZATION_WINDOW}",
+        "",
+        "SPACJA zapisz",
+        "Z cofnij ostatni",
+        "ENTER review",
+        "R reset, Q wyjdz",
+        "",
+        f"Zapisane:",
+        f"{' '.join(color for color in COLOR_ORDER if color in captures) or 'brak'}",
+        "",
+        (status_message or "Po zapisie sprawdz")[:27],
+        (status_message or "miniatury/overlay.")[27:54],
+        f"BGR {cb},{cg},{cr}",
     ]
-    y = 76
+    y = panel_y + 66
     for line in lines:
-        color = TEXT_MUTED if "CENTER " in line else TEXT_MAIN
-        cv2.putText(canvas, line, (32, y), FONT_BODY, 0.56, color, 1, cv2.LINE_AA)
-        y += 24
+        if not line:
+            y += 10
+            continue
+        color = TEXT_MUTED
+        scale = 0.48
+        if line == "TERAZ:":
+            color = ACCENT
+            scale = 0.5
+        elif expected_center and line == COLOR_NAMES[expected_center]:
+            color = TEXT_MAIN
+            scale = 0.86
+        elif line.startswith("Status: OK"):
+            color = SUCCESS
+        elif line.startswith("Status:"):
+            color = ERROR
+        cv2.putText(canvas, line[:27], (panel_x + 16, y), FONT_BODY, scale, color, 1, cv2.LINE_AA)
+        y += 22
+    if guide:
+        swatch_y = panel_y + 132
+        cv2.rectangle(canvas, (panel_x + 196, swatch_y - 16), (panel_x + 222, swatch_y + 8), DRAW_COLORS[guide["top"]], -1)
+        cv2.rectangle(canvas, (panel_x + 196, swatch_y + 6), (panel_x + 222, swatch_y + 30), DRAW_COLORS[guide["right"]], -1)
+        cv2.putText(canvas, "TOP", (panel_x + 228, swatch_y + 2), FONT_BODY, 0.36, TEXT_MUTED, 1, cv2.LINE_AA)
+        cv2.putText(canvas, "RIGHT", (panel_x + 228, swatch_y + 24), FONT_BODY, 0.36, TEXT_MUTED, 1, cv2.LINE_AA)
     return canvas
 
 
@@ -491,6 +666,11 @@ def build_face_results(
         labels = [COLOR_TO_FACE[s.color_code] for s in captures[color_code].stickers]
         labels[4] = face_id
         results[face_id] = labels
+    for color_code in COLOR_ORDER:
+        if color_code not in captures:
+            continue
+        face_id = COLOR_TO_FACE[color_code]
+        labels = results[face_id]
         report.classification.append(
             {
                 "center_color": color_code,
@@ -583,8 +763,20 @@ def build_cube_state(results: dict[str, list[str]]) -> str:
     return "".join("".join(results[face_id]) for face_id in FACE_ORDER)
 
 
-def orient_results(results: dict[str, list[str]], report: ScanReport) -> tuple[dict[str, list[str]], str, str]:
-    valid_candidates: list[tuple[int, dict[str, int], dict[str, list[str]], str, str]] = []
+def rotation_distance(turns: int) -> int:
+    turns %= 4
+    return min(turns, 4 - turns)
+
+
+def orientation_rank(rotations: dict[str, int], solution: str) -> tuple[int, int, int]:
+    changed_faces = sum(1 for turns in rotations.values() if turns % 4)
+    turn_distance = sum(rotation_distance(turns) for turns in rotations.values())
+    move_count = len(solution.split())
+    return turn_distance, changed_faces, move_count
+
+
+def orient_results(results: dict[str, list[str]], report: ScanReport) -> tuple[dict[str, list[str]], str, str, dict[str, int]]:
+    valid_candidates: list[tuple[tuple[int, int, int], dict[str, int], dict[str, list[str]], str, str]] = []
     for turns_tuple in product(range(4), repeat=6):
         rotations = dict(zip(FACE_ORDER, turns_tuple))
         oriented = {face_id: rotate_face_labels(results[face_id], rotations[face_id]) for face_id in FACE_ORDER}
@@ -593,14 +785,21 @@ def orient_results(results: dict[str, list[str]], report: ScanReport) -> tuple[d
             solution = kociemba.solve(cube_state)
         except Exception:
             continue
-        valid_candidates.append((sum(turns_tuple), rotations, oriented, cube_state, solution))
+        valid_candidates.append((orientation_rank(rotations, solution), rotations, oriented, cube_state, solution))
     if not valid_candidates:
         raise ValueError("Nie znaleziono poprawnej orientacji scian.")
     valid_candidates.sort(key=lambda item: item[0])
-    _, rotations, oriented_results, cube_state, solution = valid_candidates[0]
+    rank, rotations, oriented_results, cube_state, solution = valid_candidates[0]
+    best_rank_count = sum(1 for item in valid_candidates if item[0] == rank)
     report.notes.append(f"Poprawne orientacje brute-force: {len(valid_candidates)}")
+    report.notes.append(
+        "Ranking orientacji: "
+        f"dystans={rank[0]}, zmienione_sciany={rank[1]}, ruchy={rank[2]}, remisow={best_rank_count}"
+    )
     report.notes.append("Wybrane obroty: " + ", ".join(f"{face}={rotations[face] * 90}" for face in FACE_ORDER))
-    return oriented_results, cube_state, solution
+    if best_rank_count > 1:
+        report.notes.append("Orientacja niejednoznaczna: kilka kandydatow ma ten sam najlepszy ranking.")
+    return oriented_results, cube_state, solution, rotations
 
 
 def evaluate_faces(
@@ -609,45 +808,32 @@ def evaluate_faces(
     ground_truth: dict[str, list[str]] | None,
 ) -> tuple[dict[str, list[str]], str | None, str | None, str | None]:
     try:
-        cube_state = build_cube_state(faces)
-        solution = kociemba.solve(cube_state)
-        sync_report_faces(report, faces)
-        attach_metrics(report, faces, ground_truth)
+        oriented_faces, cube_state, solution, rotations = orient_results(faces, report)
+        sync_report_faces(report, oriented_faces)
+        attach_metrics(report, oriented_faces, ground_truth)
         report.solver = {
             "cube_state": cube_state,
             "solution": solution,
             "move_count": len(solution.split()),
             "mapping_assumption": "U=W, R=R, F=G, D=Y, L=O, B=B",
             "status": "ok",
+            "orientation_recovered": any(turns % 4 for turns in rotations.values()),
+            "orientation_rotations": {face: rotations[face] * 90 for face in FACE_ORDER},
         }
-        return faces, cube_state, solution, None
+        return oriented_faces, cube_state, solution, None
     except Exception as exc:
-        try:
-            oriented_faces, cube_state, solution = orient_results(faces, report)
-            sync_report_faces(report, oriented_faces)
-            attach_metrics(report, oriented_faces, ground_truth)
-            report.solver = {
-                "cube_state": cube_state,
-                "solution": solution,
-                "move_count": len(solution.split()),
-                "mapping_assumption": "U=W, R=R, F=G, D=Y, L=O, B=B",
-                "status": "ok",
-                "orientation_recovered": True,
-            }
-            return oriented_faces, cube_state, solution, None
-        except Exception:
-            sync_report_faces(report, faces)
-            attach_metrics(report, faces, ground_truth)
-            cube_state = build_cube_state(faces) if all(face in faces for face in FACE_ORDER) else None
-            report.solver = {
-                "cube_state": cube_state,
-                "solution": None,
-                "move_count": None,
-                "mapping_assumption": "U=W, R=R, F=G, D=Y, L=O, B=B",
-                "status": "invalid_state",
-                "error": str(exc),
-            }
-            return faces, None, None, str(exc)
+        sync_report_faces(report, faces)
+        attach_metrics(report, faces, ground_truth)
+        cube_state = build_cube_state(faces) if all(face in faces for face in FACE_ORDER) else None
+        report.solver = {
+            "cube_state": cube_state,
+            "solution": None,
+            "move_count": None,
+            "mapping_assumption": "U=W, R=R, F=G, D=Y, L=O, B=B",
+            "status": "invalid_state",
+            "error": str(exc),
+        }
+        return faces, None, None, str(exc)
 
 
 def build_review_state(
@@ -744,7 +930,12 @@ def capture_faces(
 
     captures = dict(captures or {})
     last_frame = None
+    status_message = "Zeskanuj sciane wedlug lewego panelu: centrum, gora i prawa strona."
+    sticker_history: deque[list[StickerReading]] = deque(maxlen=STABILIZATION_WINDOW)
     report.trial["preprocess_variant"] = PREPROCESS_VARIANT
+    report.trial["stabilization_window"] = STABILIZATION_WINDOW
+    report.trial["scan_order"] = SCAN_ORDER
+    report.trial["scan_guides"] = SCAN_GUIDES
     try:
         while True:
             ok, frame = cap.read()
@@ -753,7 +944,19 @@ def capture_faces(
             frame = standardize_frame(frame)
             last_frame = frame.copy()
             stickers, polygons = extract_center_face(frame)
-            scan_view = draw_scan_ui(frame, polygons, stickers, captures)
+            sticker_history.append(stickers)
+            stabilized_stickers = aggregate_sticker_history(list(sticker_history))
+            display_stickers = stabilized_stickers or stickers
+            expected_center = next_scan_color(captures)
+            scan_view = draw_scan_ui(
+                frame,
+                polygons,
+                display_stickers,
+                captures,
+                expected_center,
+                len(sticker_history),
+                status_message,
+            )
             cv2.imshow(WINDOW_NAME, scan_view)
             key = cv2.waitKeyEx(1)
             if window_was_closed():
@@ -764,27 +967,47 @@ def capture_faces(
             if key == ord("r"):
                 captures.clear()
                 report.captures = []
+                sticker_history.clear()
+                status_message = "Reset wykonany. Zacznij skanowanie od pierwszej wskazanej sciany."
                 report.notes.append("Reset skanu wykonany przez uzytkownika.")
                 continue
+            if key in UNDO_KEYS:
+                undone = undo_last_capture(captures, report)
+                sticker_history.clear()
+                if undone:
+                    status_message = f"Cofnieto sciane {undone}. Zeskanuj ja ponownie po sprawdzeniu kadru."
+                    report.notes.append(f"Cofnieto ostatni skan: {undone}.")
+                else:
+                    status_message = "Nie ma jeszcze zadnej sciany do cofniecia."
+                continue
             if key == 32:
+                expected_center = next_scan_color(captures)
+                if expected_center is None:
+                    status_message = "Wszystkie sciany sa juz zapisane. ENTER przechodzi do review."
+                    continue
                 frame_observations = compute_frame_observations(frame)
                 captured_at = time.time()
-                center_color = stickers[4].color_code
+                stable_stickers = aggregate_sticker_history(list(sticker_history))
+                center_detected = stable_stickers[4].color_code
+                center_color = expected_center
+                captured_stickers = force_center_color(stable_stickers, center_color)
                 capture = FaceCapture(
                     center_color=center_color,
-                    stickers=stickers,
+                    stickers=captured_stickers,
                     captured_at=captured_at,
-                    brightness_mean=float(np.mean([s.hsv[2] for s in stickers])),
-                    saturation_mean=float(np.mean([s.hsv[1] for s in stickers])),
+                    brightness_mean=float(np.mean([s.hsv[2] for s in captured_stickers])),
+                    saturation_mean=float(np.mean([s.hsv[1] for s in captured_stickers])),
                 )
                 captures[center_color] = capture
                 report.captures.append(
                     {
                         "center_color": center_color,
+                        "detected_center_color": center_detected,
+                        "stabilized_frames": len(sticker_history),
                         "captured_at": captured_at,
                         "brightness_mean": round(capture.brightness_mean, 2),
                         "saturation_mean": round(capture.saturation_mean, 2),
-                        "mean_confidence": round(float(np.mean([s.confidence for s in stickers])), 3),
+                        "mean_confidence": round(float(np.mean([s.confidence for s in captured_stickers])), 3),
                         "frame_observations": frame_observations,
                         "stickers": [
                             {
@@ -795,10 +1018,19 @@ def capture_faces(
                                 "color_code": sticker.color_code,
                                 "confidence": round(float(sticker.confidence), 3),
                             }
-                            for idx, sticker in enumerate(stickers)
+                            for idx, sticker in enumerate(captured_stickers)
                         ],
                     }
                 )
+                sticker_history.clear()
+                next_color = next_scan_color(captures)
+                if next_color:
+                    status_message = (
+                        f"Zapisano sciane {center_color}. Sprawdz miniatury; jesli jest blad, nacisnij Z. "
+                        f"Potem skanuj sciane {next_color}."
+                    )
+                else:
+                    status_message = "Zapisano komplet 6 scian. Sprawdz miniatury; Z cofa ostatni skan, ENTER przechodzi do review."
             if key in (13, 10) and len(captures) == 6:
                 return captures, last_frame
     finally:
