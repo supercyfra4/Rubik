@@ -113,6 +113,31 @@ def window_was_closed() -> bool:
         return True
 
 
+def enforce_window_aspect(frame: np.ndarray) -> None:
+    if not hasattr(cv2, "getWindowImageRect"):
+        return
+    try:
+        _x, _y, window_w, window_h = cv2.getWindowImageRect(WINDOW_NAME)
+    except Exception:
+        return
+    if window_w <= 0 or window_h <= 0:
+        return
+    target_aspect = frame.shape[1] / frame.shape[0]
+    current_aspect = window_w / window_h
+    if abs(current_aspect - target_aspect) < 0.015:
+        return
+    if current_aspect > target_aspect:
+        window_w = max(320, int(round(window_h * target_aspect)))
+    else:
+        window_h = max(240, int(round(window_w / target_aspect)))
+    cv2.resizeWindow(WINDOW_NAME, window_w, window_h)
+
+
+def show_frame(frame: np.ndarray) -> None:
+    enforce_window_aspect(frame)
+    cv2.imshow(WINDOW_NAME, frame)
+
+
 def handle_mouse_event(event: int, x: int, y: int, _flags: int, _param: object) -> None:
     global REVIEW_MOUSE_ACTION
     if event != cv2.EVENT_LBUTTONDOWN:
@@ -248,8 +273,9 @@ def choose_camera_index_ui() -> int:
 
     selected = 0
     while True:
-        canvas = np.full((460, 820, 3), BG_COLOR, dtype=np.uint8)
-        cv2.rectangle(canvas, (26, 24), (794, 436), PANEL_COLOR, -1)
+        canvas_h = max(460, 170 + len(available) * 74 + 58)
+        canvas = np.full((canvas_h, 820, 3), BG_COLOR, dtype=np.uint8)
+        cv2.rectangle(canvas, (26, 24), (794, canvas_h - 24), PANEL_COLOR, -1)
         cv2.putText(canvas, "Wybierz kamere", (48, 72), FONT_TITLE, 0.95, TEXT_MAIN, 1, cv2.LINE_AA)
         cv2.putText(
             canvas,
@@ -262,19 +288,19 @@ def choose_camera_index_ui() -> int:
             cv2.LINE_AA,
         )
 
-        y = 160
+        y = 168
         for idx, camera_index in enumerate(available):
-            top = y + idx * 56
+            top = y + idx * 74
             fill = PANEL_ALT if idx == selected else (24, 29, 36)
             border = ACCENT if idx == selected else (58, 66, 78)
-            cv2.rectangle(canvas, (46, top - 28), (774, top + 18), fill, -1)
-            cv2.rectangle(canvas, (46, top - 28), (774, top + 18), border, 2 if idx == selected else 1)
+            cv2.rectangle(canvas, (46, top - 34), (774, top + 30), fill, -1)
+            cv2.rectangle(canvas, (46, top - 34), (774, top + 30), border, 2 if idx == selected else 1)
             if idx == selected:
-                cv2.rectangle(canvas, (46, top - 28), (54, top + 18), ACCENT, -1)
-            cv2.putText(canvas, f"Kamera {camera_index}", (72, top + 2), FONT_TITLE, 0.72, TEXT_MAIN, 1, cv2.LINE_AA)
-            cv2.putText(canvas, f"Indeks urzadzenia: {camera_index}", (72, top + 26), FONT_BODY, 0.5, TEXT_MUTED, 1, cv2.LINE_AA)
+                cv2.rectangle(canvas, (46, top - 34), (54, top + 30), ACCENT, -1)
+            cv2.putText(canvas, f"Kamera {camera_index}", (72, top - 4), FONT_TITLE, 0.72, TEXT_MAIN, 1, cv2.LINE_AA)
+            cv2.putText(canvas, f"Indeks urzadzenia: {camera_index}", (72, top + 22), FONT_BODY, 0.5, TEXT_MUTED, 1, cv2.LINE_AA)
 
-        cv2.imshow(WINDOW_NAME, canvas)
+        show_frame(canvas)
         key = cv2.waitKeyEx(0)
         if window_was_closed():
             raise KeyboardInterrupt
@@ -635,7 +661,7 @@ def draw_scan_ui(
     panel_x = 18
     panel_y = 18
     panel_w = 330
-    panel_h = 238
+    panel_h = 270
     banner_color = DRAW_COLORS.get(expected_center or center_color, ACCENT)
     cv2.rectangle(canvas, (panel_x, panel_y), (panel_x + panel_w, panel_y + panel_h), (24, 29, 36), -1)
     cv2.rectangle(canvas, (panel_x, panel_y), (panel_x + panel_w, panel_y + panel_h), banner_color, 3)
@@ -650,12 +676,14 @@ def draw_scan_ui(
         "R       reset",
         "Q       wyjdz",
     ]
-    y = panel_y + 122
+    y = panel_y + 120
     for line in hotkeys:
         cv2.putText(canvas, line, (panel_x + 22, y), FONT_BODY, 0.48, TEXT_MUTED, 1, cv2.LINE_AA)
-        y += 22
+        y += 24
     if guide:
-        cv2.putText(canvas, "TOP i RIGHT sa oznaczone przy siatce.", (panel_x + 22, panel_y + panel_h - 18), FONT_BODY, 0.38, TEXT_MUTED, 1, cv2.LINE_AA)
+        note_y = y + 18
+        cv2.line(canvas, (panel_x + 22, note_y - 20), (panel_x + panel_w - 22, note_y - 20), (54, 64, 76), 1, cv2.LINE_AA)
+        cv2.putText(canvas, "TOP i RIGHT sa oznaczone przy siatce.", (panel_x + 22, note_y), FONT_BODY, 0.38, TEXT_MUTED, 1, cv2.LINE_AA)
     return canvas
 
 
@@ -1152,7 +1180,7 @@ def capture_faces(
                 len(sticker_history),
                 status_message,
             )
-            cv2.imshow(WINDOW_NAME, scan_view)
+            show_frame(scan_view)
             key = cv2.waitKeyEx(1)
             if window_was_closed():
                 raise KeyboardInterrupt
@@ -1235,9 +1263,12 @@ def capture_faces(
 def run_app() -> None:
     global REVIEW_MOUSE_ACTION
     configure_opencv_logging()
-    cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+    window_flags = cv2.WINDOW_NORMAL
+    if hasattr(cv2, "WINDOW_KEEPRATIO"):
+        window_flags |= cv2.WINDOW_KEEPRATIO
+    cv2.namedWindow(WINDOW_NAME, window_flags)
     cv2.setMouseCallback(WINDOW_NAME, handle_mouse_event)
-    cv2.resizeWindow(WINDOW_NAME, 1400, 900)
+    cv2.resizeWindow(WINDOW_NAME, 1400, 788)
     report = ScanReport()
     experiment_config = load_optional_json(EXPERIMENT_CONFIG_PATH)
     ground_truth_payload = load_optional_json(GROUND_TRUTH_PATH)
@@ -1268,7 +1299,7 @@ def run_app() -> None:
 
         while True:
             review_view = draw_review_ui(last_frame, review)
-            cv2.imshow(WINDOW_NAME, review_view)
+            show_frame(review_view)
             key = cv2.waitKeyEx(30)
             mouse_action = REVIEW_MOUSE_ACTION
             REVIEW_MOUSE_ACTION = None
