@@ -68,6 +68,13 @@ KEY_TO_COLOR = {
     ord("o"): "O",
     ord("b"): "B",
 }
+REVIEW_BUTTONS = {
+    "notation": (38, 300, 180, 338),
+    "beginner": (192, 300, 400, 338),
+    "prev": (38, 622, 174, 664),
+    "next": (188, 622, 400, 664),
+}
+REVIEW_MOUSE_ACTION: str | None = None
 
 
 def configure_opencv_logging() -> None:
@@ -104,6 +111,16 @@ def window_was_closed() -> bool:
         return cv2.getWindowProperty(WINDOW_NAME, cv2.WND_PROP_VISIBLE) < 1
     except Exception:
         return True
+
+
+def handle_mouse_event(event: int, x: int, y: int, _flags: int, _param: object) -> None:
+    global REVIEW_MOUSE_ACTION
+    if event != cv2.EVENT_LBUTTONDOWN:
+        return
+    for action, (left, top, right, bottom) in REVIEW_BUTTONS.items():
+        if left <= x <= right and top <= y <= bottom:
+            REVIEW_MOUSE_ACTION = action
+            return
 
 
 @dataclass
@@ -157,6 +174,12 @@ class ReviewState:
     error_message: str | None
     selected_face_idx: int = 0
     selected_sticker_idx: int = 0
+    solution_mode: str = "notation"
+    current_move_idx: int = 0
+    current_faces: dict[str, list[str]] | None = None
+
+    def solution_moves(self) -> list[str]:
+        return self.solution.split() if self.solution else []
 
 
 def load_optional_json(path: Path) -> dict:
@@ -550,6 +573,29 @@ def draw_face_preview(frame: np.ndarray, origin_x: int, origin_y: int, labels: l
             cv2.rectangle(frame, (x, y), (x + size, y + size), border, thick)
 
 
+def draw_detection_orientation_bars(frame: np.ndarray, polygons: list[np.ndarray], expected_center: str | None) -> None:
+    if not polygons or expected_center is None:
+        return
+    guide = SCAN_GUIDES.get(expected_center)
+    if not guide:
+        return
+    points = np.vstack(polygons).reshape(-1, 2)
+    left, top = np.min(points, axis=0)
+    right, bottom = np.max(points, axis=0)
+    left = int(left)
+    top = int(top)
+    right = int(right)
+    bottom = int(bottom)
+    top_color = DRAW_COLORS[guide["top"]]
+    right_color = DRAW_COLORS[guide["right"]]
+    cv2.rectangle(frame, (left, max(0, top - 34)), (right, max(0, top - 10)), top_color, -1)
+    cv2.rectangle(frame, (right + 10, top), (right + 34, bottom), right_color, -1)
+    cv2.rectangle(frame, (left, max(0, top - 34)), (right, max(0, top - 10)), (245, 245, 245), 1)
+    cv2.rectangle(frame, (right + 10, top), (right + 34, bottom), (245, 245, 245), 1)
+    cv2.putText(frame, "TOP", (left + 10, max(18, top - 15)), FONT_BODY, 0.5, (20, 24, 28), 1, cv2.LINE_AA)
+    cv2.putText(frame, "RIGHT", (right + 44, top + 30), FONT_BODY, 0.48, TEXT_MAIN, 1, cv2.LINE_AA)
+
+
 def draw_cube_net(frame: np.ndarray, faces: dict[str, list[str]], selected_face: str | None = None, selected_idx: int | None = None) -> None:
     positions = {"U": (1, 0), "L": (0, 1), "F": (1, 1), "R": (2, 1), "B": (3, 1), "D": (1, 2)}
     cell = 22
@@ -580,71 +626,36 @@ def draw_scan_ui(
 ) -> np.ndarray:
     canvas = frame.copy()
     draw_polygon_overlay(canvas, polygons, stickers)
+    draw_detection_orientation_bars(canvas, polygons, expected_center)
 
     live_faces = {COLOR_TO_FACE[color]: [COLOR_TO_FACE[s.color_code] for s in captures[color].stickers] for color in captures}
     draw_cube_net(canvas, live_faces)
 
     center_color = stickers[4].color_code
-    center = stickers[4]
-    cb, cg, cr = [int(round(value)) for value in center.bgr]
-    center_status = "OK" if expected_center is None or center_color == expected_center else f"wykryto {center_color}"
-    panel_x = 14
-    panel_y = 14
-    panel_w = 292
-    panel_h = 536
+    panel_x = 18
+    panel_y = 18
+    panel_w = 330
+    panel_h = 238
     banner_color = DRAW_COLORS.get(expected_center or center_color, ACCENT)
-    cv2.rectangle(canvas, (panel_x, panel_y), (panel_x + panel_w, panel_y + panel_h), PANEL_COLOR, -1)
-    cv2.rectangle(canvas, (panel_x, panel_y), (panel_x + panel_w, panel_y + panel_h), banner_color, 2)
-    cv2.putText(canvas, "Skanowanie", (panel_x + 16, panel_y + 34), FONT_TITLE, 0.62, TEXT_MAIN, 1, cv2.LINE_AA)
+    cv2.rectangle(canvas, (panel_x, panel_y), (panel_x + panel_w, panel_y + panel_h), (24, 29, 36), -1)
+    cv2.rectangle(canvas, (panel_x, panel_y), (panel_x + panel_w, panel_y + panel_h), banner_color, 3)
+    cv2.putText(canvas, "Skanowanie", (panel_x + 22, panel_y + 34), FONT_TITLE, 0.66, TEXT_MAIN, 1, cv2.LINE_AA)
     guide = SCAN_GUIDES.get(expected_center or "")
-    lines = [
-        "TERAZ:",
-        f"{COLOR_NAMES[expected_center] if expected_center else 'KOMPLET'}",
-        f"centrum: {COLOR_NAMES[expected_center] if expected_center else '-'}",
-        f"gora: {COLOR_NAMES[guide['top']] if guide else '-'}",
-        f"prawo: {COLOR_NAMES[guide['right']] if guide else '-'}",
-        "",
-        f"Srodek: {center_color}",
-        f"Status: {center_status}",
-        f"Stabil.: {stabilized_frames}/{STABILIZATION_WINDOW}",
-        "",
-        "SPACJA zapisz",
-        "Z cofnij ostatni",
-        "ENTER review",
-        "R reset, Q wyjdz",
-        "",
-        f"Zapisane:",
-        f"{' '.join(color for color in COLOR_ORDER if color in captures) or 'brak'}",
-        "",
-        (status_message or "Po zapisie sprawdz")[:27],
-        (status_message or "miniatury/overlay.")[27:54],
-        f"BGR {cb},{cg},{cr}",
+    current_label = COLOR_NAMES[expected_center] if expected_center else "KOMPLET"
+    cv2.putText(canvas, f"Teraz skanuj: {current_label}", (panel_x + 22, panel_y + 78), FONT_TITLE, 0.58, TEXT_MAIN, 1, cv2.LINE_AA)
+    hotkeys = [
+        "SPACJA  zapisz sciane",
+        "Z       cofnij ostatni skan",
+        "ENTER   przejdz do wyniku",
+        "R       reset",
+        "Q       wyjdz",
     ]
-    y = panel_y + 66
-    for line in lines:
-        if not line:
-            y += 10
-            continue
-        color = TEXT_MUTED
-        scale = 0.48
-        if line == "TERAZ:":
-            color = ACCENT
-            scale = 0.5
-        elif expected_center and line == COLOR_NAMES[expected_center]:
-            color = TEXT_MAIN
-            scale = 0.86
-        elif line.startswith("Status: OK"):
-            color = SUCCESS
-        elif line.startswith("Status:"):
-            color = ERROR
-        cv2.putText(canvas, line[:27], (panel_x + 16, y), FONT_BODY, scale, color, 1, cv2.LINE_AA)
+    y = panel_y + 122
+    for line in hotkeys:
+        cv2.putText(canvas, line, (panel_x + 22, y), FONT_BODY, 0.48, TEXT_MUTED, 1, cv2.LINE_AA)
         y += 22
     if guide:
-        swatch_y = panel_y + 132
-        cv2.rectangle(canvas, (panel_x + 196, swatch_y - 16), (panel_x + 222, swatch_y + 8), DRAW_COLORS[guide["top"]], -1)
-        cv2.rectangle(canvas, (panel_x + 196, swatch_y + 6), (panel_x + 222, swatch_y + 30), DRAW_COLORS[guide["right"]], -1)
-        cv2.putText(canvas, "TOP", (panel_x + 228, swatch_y + 2), FONT_BODY, 0.36, TEXT_MUTED, 1, cv2.LINE_AA)
-        cv2.putText(canvas, "RIGHT", (panel_x + 228, swatch_y + 24), FONT_BODY, 0.36, TEXT_MUTED, 1, cv2.LINE_AA)
+        cv2.putText(canvas, "TOP i RIGHT sa oznaczone przy siatce.", (panel_x + 22, panel_y + panel_h - 18), FONT_BODY, 0.38, TEXT_MUTED, 1, cv2.LINE_AA)
     return canvas
 
 
@@ -763,6 +774,134 @@ def build_cube_state(results: dict[str, list[str]]) -> str:
     return "".join("".join(results[face_id]) for face_id in FACE_ORDER)
 
 
+def copy_faces(faces: dict[str, list[str]]) -> dict[str, list[str]]:
+    return {face_id: labels[:] for face_id, labels in faces.items()}
+
+
+def facelet_to_pose(face_id: str, idx: int) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
+    row, col = divmod(idx, 3)
+    if face_id == "U":
+        return (col - 1, 1, row - 1), (0, 1, 0)
+    if face_id == "D":
+        return (col - 1, -1, 1 - row), (0, -1, 0)
+    if face_id == "F":
+        return (col - 1, 1 - row, 1), (0, 0, 1)
+    if face_id == "B":
+        return (1 - col, 1 - row, -1), (0, 0, -1)
+    if face_id == "R":
+        return (1, 1 - row, 1 - col), (1, 0, 0)
+    if face_id == "L":
+        return (-1, 1 - row, col - 1), (-1, 0, 0)
+    raise ValueError(f"Nieznana sciana: {face_id}")
+
+
+def pose_to_facelet(coord: tuple[int, int, int], normal: tuple[int, int, int]) -> tuple[str, int]:
+    x, y, z = coord
+    if normal == (0, 1, 0):
+        return "U", (z + 1) * 3 + (x + 1)
+    if normal == (0, -1, 0):
+        return "D", (1 - z) * 3 + (x + 1)
+    if normal == (0, 0, 1):
+        return "F", (1 - y) * 3 + (x + 1)
+    if normal == (0, 0, -1):
+        return "B", (1 - y) * 3 + (1 - x)
+    if normal == (1, 0, 0):
+        return "R", (1 - y) * 3 + (1 - z)
+    if normal == (-1, 0, 0):
+        return "L", (1 - y) * 3 + (z + 1)
+    raise ValueError(f"Nieznany normal: {normal}")
+
+
+def rotate_vector(vec: tuple[int, int, int], axis: str, direction: int) -> tuple[int, int, int]:
+    x, y, z = vec
+    if axis == "x":
+        return (x, -direction * z, direction * y)
+    if axis == "y":
+        return (direction * z, y, -direction * x)
+    if axis == "z":
+        return (-direction * y, direction * x, z)
+    raise ValueError(f"Nieznana os obrotu: {axis}")
+
+
+def apply_single_turn(faces: dict[str, list[str]], face_id: str) -> dict[str, list[str]]:
+    move_specs = {
+        "U": ("y", 1, -1),
+        "D": ("y", -1, 1),
+        "F": ("z", 1, -1),
+        "B": ("z", -1, 1),
+        "R": ("x", 1, -1),
+        "L": ("x", -1, 1),
+    }
+    axis, layer, direction = move_specs[face_id]
+    updated = copy_faces(faces)
+    axis_idx = {"x": 0, "y": 1, "z": 2}[axis]
+    for source_face in FACE_ORDER:
+        for idx, label in enumerate(faces[source_face]):
+            coord, normal = facelet_to_pose(source_face, idx)
+            if coord[axis_idx] != layer:
+                continue
+            next_coord = rotate_vector(coord, axis, direction)
+            next_normal = rotate_vector(normal, axis, direction)
+            target_face, target_idx = pose_to_facelet(next_coord, next_normal)
+            updated[target_face][target_idx] = label
+    return updated
+
+
+def apply_move(faces: dict[str, list[str]], move: str) -> dict[str, list[str]]:
+    face_id = move[0]
+    turns = 2 if move.endswith("2") else 3 if move.endswith("'") else 1
+    updated = copy_faces(faces)
+    for _ in range(turns):
+        updated = apply_single_turn(updated, face_id)
+    return updated
+
+
+def move_to_beginner_text(move: str) -> str:
+    face_names = {
+        "U": "gorna sciane",
+        "D": "dolna sciane",
+        "F": "przednia sciane",
+        "B": "tylna sciane",
+        "R": "prawa sciane",
+        "L": "lewa sciane",
+    }
+    face_text = face_names.get(move[0], move[0])
+    if move.endswith("2"):
+        return f"Obroc {face_text} o 180 stopni."
+    direction = "przeciwnie do ruchu wskazowek zegara" if move.endswith("'") else "zgodnie z ruchem wskazowek zegara"
+    return f"Obroc {face_text} o 90 stopni {direction}."
+
+
+def reset_solution_progress(state: ReviewState) -> None:
+    state.current_move_idx = 0
+    state.current_faces = copy_faces(state.faces)
+
+
+def advance_solution_step(state: ReviewState) -> None:
+    if not state.solution:
+        return
+    moves = state.solution_moves()
+    if state.current_move_idx < len(moves):
+        set_solution_step(state, state.current_move_idx + 1)
+
+
+def retreat_solution_step(state: ReviewState) -> None:
+    if not state.solution:
+        return
+    if state.current_move_idx > 0:
+        set_solution_step(state, state.current_move_idx - 1)
+
+
+def set_solution_step(state: ReviewState, step_idx: int) -> None:
+    moves = state.solution_moves()
+    bounded_idx = max(0, min(step_idx, len(moves)))
+    faces = copy_faces(state.faces)
+    for move in moves[:bounded_idx]:
+        faces = apply_move(faces, move)
+    state.current_faces = faces
+    state.current_move_idx = bounded_idx
+
+
 def rotation_distance(turns: int) -> int:
     turns %= 4
     return min(turns, 4 - turns)
@@ -843,7 +982,9 @@ def build_review_state(
 ) -> ReviewState:
     results = build_face_results(captures, report)
     reviewed_faces, cube_state, solution, error_message = evaluate_faces(results, report, ground_truth)
-    return ReviewState(reviewed_faces, solution, cube_state, error_message)
+    state = ReviewState(reviewed_faces, solution, cube_state, error_message)
+    reset_solution_progress(state)
+    return state
 
 
 def handle_review_key(
@@ -856,6 +997,14 @@ def handle_review_key(
         return "quit"
     if key in (ord("s"), ord("S")):
         return "scan"
+    if key == ord("1"):
+        state.solution_mode = "notation"
+    if key == ord("2"):
+        state.solution_mode = "beginner"
+    if key in (ord("n"), ord("N")) and state.solution:
+        advance_solution_step(state)
+    if key in (ord("p"), ord("P")) and state.solution:
+        retreat_solution_step(state)
     if key in ARROW_LEFT:
         state.selected_sticker_idx = state.selected_sticker_idx - 1 if state.selected_sticker_idx % 3 else state.selected_sticker_idx + 2
     if key in ARROW_RIGHT:
@@ -873,49 +1022,95 @@ def handle_review_key(
         face_id = FACE_ORDER[state.selected_face_idx]
         state.faces[face_id][state.selected_sticker_idx] = COLOR_TO_FACE[KEY_TO_COLOR[key]]
         state.faces, state.cube_state, state.solution, state.error_message = evaluate_faces(state.faces, report, ground_truth)
+        reset_solution_progress(state)
     return "continue"
 
 
 def draw_review_ui(base_frame: np.ndarray, state: ReviewState) -> np.ndarray:
     canvas = base_frame.copy()
-    overlay = np.full((base_frame.shape[0], 450, 3), BG_COLOR, dtype=np.uint8)
-    canvas[:, :450] = overlay
-    cv2.rectangle(canvas, (18, 18), (412, base_frame.shape[0] - 18), PANEL_COLOR, -1)
-    cv2.rectangle(canvas, (18, 18), (412, base_frame.shape[0] - 18), (58, 66, 78), 1)
-    cv2.putText(canvas, "Review / reczna korekta", (34, 52), FONT_TITLE, 0.82, TEXT_MAIN, 1, cv2.LINE_AA)
+    overlay = np.full((base_frame.shape[0], 430, 3), BG_COLOR, dtype=np.uint8)
+    canvas[:, :430] = overlay
+    cv2.rectangle(canvas, (18, 18), (412, base_frame.shape[0] - 18), (24, 29, 36), -1)
+    cv2.rectangle(canvas, (18, 18), (412, base_frame.shape[0] - 18), (64, 76, 90), 1)
+    cv2.putText(canvas, "Wynik i korekta", (38, 56), FONT_TITLE, 0.8, TEXT_MAIN, 1, cv2.LINE_AA)
     info = [
-        "[] zmieniaja sciane, strzalki poruszaja zaznaczenie",
-        "W/R/G/Y/O/B ustawia kolor, srodek jest zablokowany",
-        "S = powrot do skanowania, ENTER zapisuje raport, Q konczy program",
+        "[] sciana  |  strzalki pole  |  W/R/G/Y/O/B kolor",
+        "S skanowanie  |  ENTER raport  |  Q koniec",
     ]
-    y = 86
+    y = 90
     for line in info:
-        cv2.putText(canvas, line, (34, y), FONT_BODY, 0.48, TEXT_MUTED, 1, cv2.LINE_AA)
+        cv2.putText(canvas, line, (38, y), FONT_BODY, 0.44, TEXT_MUTED, 1, cv2.LINE_AA)
         y += 22
 
     face_id = FACE_ORDER[state.selected_face_idx]
-    cv2.putText(canvas, f"Wybrana sciana: {face_id}", (34, 160), FONT_TITLE, 0.68, ACCENT, 1, cv2.LINE_AA)
-    cv2.putText(canvas, f"Pole: {state.selected_sticker_idx}", (34, 190), FONT_BODY, 0.58, TEXT_MAIN, 1, cv2.LINE_AA)
+    cv2.rectangle(canvas, (38, 142), (400, 204), PANEL_COLOR, -1)
+    cv2.rectangle(canvas, (38, 142), (400, 204), (64, 76, 90), 1)
+    cv2.putText(canvas, f"Sciana: {face_id}", (54, 172), FONT_TITLE, 0.62, ACCENT, 1, cv2.LINE_AA)
+    cv2.putText(canvas, f"Pole: {state.selected_sticker_idx}", (220, 172), FONT_BODY, 0.54, TEXT_MAIN, 1, cv2.LINE_AA)
+    cv2.putText(canvas, "Korekta dotyczy stanu startowego.", (54, 194), FONT_BODY, 0.38, TEXT_MUTED, 1, cv2.LINE_AA)
 
-    draw_cube_net(canvas, state.faces, face_id, state.selected_sticker_idx)
+    shown_faces = state.current_faces or state.faces
+    draw_cube_net(canvas, shown_faces, face_id, state.selected_sticker_idx if state.current_move_idx == 0 else None)
 
     if state.solution:
-        cv2.putText(canvas, "Rozwiazanie:", (34, 252), FONT_TITLE, 0.66, TEXT_MAIN, 1, cv2.LINE_AA)
-        wrapped = state.solution.split()
-        line = []
-        row = 284
-        for move in wrapped:
-            if len(" ".join(line + [move])) > 30:
-                cv2.putText(canvas, " ".join(line), (34, row), FONT_BODY, 0.56, SUCCESS, 1, cv2.LINE_AA)
-                line = [move]
-                row += 26
-            else:
-                line.append(move)
-        if line:
-            cv2.putText(canvas, " ".join(line), (34, row), FONT_BODY, 0.56, SUCCESS, 1, cv2.LINE_AA)
+        moves = state.solution_moves()
+        total = len(moves)
+        active_move_idx = min(state.current_move_idx, total - 1) if total else 0
+        next_move = moves[state.current_move_idx] if state.current_move_idx < total else None
+        cv2.putText(canvas, "Prezentacja", (38, 252), FONT_TITLE, 0.66, TEXT_MAIN, 1, cv2.LINE_AA)
+        cv2.putText(canvas, "Kliknij przycisk albo uzyj: 1, 2, P, N", (38, 280), FONT_BODY, 0.42, TEXT_MUTED, 1, cv2.LINE_AA)
+        for action, label in (("notation", "Notacja"), ("beginner", "Dla poczatkujacych")):
+            left, top, right, bottom = REVIEW_BUTTONS[action]
+            active = action == state.solution_mode
+            cv2.rectangle(canvas, (left, top), (right, bottom), PANEL_ALT if active else (30, 36, 44), -1)
+            cv2.rectangle(canvas, (left, top), (right, bottom), ACCENT if active else (58, 66, 78), 1)
+            cv2.putText(canvas, label, (left + 12, top + 25), FONT_BODY, 0.48, TEXT_MAIN, 1, cv2.LINE_AA)
+
+        cv2.putText(canvas, f"Krok {state.current_move_idx}/{total}", (38, 372), FONT_BODY, 0.58, TEXT_MAIN, 1, cv2.LINE_AA)
+        if state.solution_mode == "notation":
+            x = 38
+            y = 410
+            for idx, move in enumerate(moves):
+                token = f"{idx + 1}.{move}"
+                text_size = cv2.getTextSize(token, FONT_BODY, 0.46, 1)[0]
+                token_w = text_size[0] + 18
+                if x + token_w > 400:
+                    x = 38
+                    y += 36
+                is_current = idx == active_move_idx and state.current_move_idx < total
+                bg = PANEL_ALT if is_current else (30, 36, 44)
+                border = SUCCESS if is_current else (54, 64, 76)
+                cv2.rectangle(canvas, (x, y - 22), (x + token_w, y + 8), bg, -1)
+                cv2.rectangle(canvas, (x, y - 22), (x + token_w, y + 8), border, 1)
+                cv2.putText(canvas, token, (x + 8, y), FONT_BODY, 0.46, SUCCESS if is_current else TEXT_MAIN, 1, cv2.LINE_AA)
+                x += token_w + 8
+        elif next_move:
+            move_text = move_to_beginner_text(next_move)
+            cv2.putText(canvas, "Aktualny ruch:", (38, 420), FONT_TITLE, 0.54, TEXT_MAIN, 1, cv2.LINE_AA)
+            words = move_text.split()
+            line = []
+            row = 452
+            for word in words:
+                if len(" ".join(line + [word])) > 38:
+                    cv2.putText(canvas, " ".join(line), (38, row), FONT_BODY, 0.5, SUCCESS, 1, cv2.LINE_AA)
+                    line = [word]
+                    row += 25
+                else:
+                    line.append(word)
+            if line:
+                cv2.putText(canvas, " ".join(line), (38, row), FONT_BODY, 0.5, SUCCESS, 1, cv2.LINE_AA)
+        else:
+            cv2.putText(canvas, "Kostka ulozona.", (38, 420), FONT_TITLE, 0.6, SUCCESS, 1, cv2.LINE_AA)
+
+        for action, label in (("prev", "< Poprzedni"), ("next", "Nastepny >")):
+            left, top, right, bottom = REVIEW_BUTTONS[action]
+            enabled = state.current_move_idx > 0 if action == "prev" else state.current_move_idx < total
+            cv2.rectangle(canvas, (left, top), (right, bottom), PANEL_ALT if enabled else (32, 36, 42), -1)
+            cv2.rectangle(canvas, (left, top), (right, bottom), SUCCESS if enabled else (54, 60, 68), 1)
+            cv2.putText(canvas, label, (left + 14, top + 27), FONT_BODY, 0.52, TEXT_MAIN if enabled else TEXT_MUTED, 1, cv2.LINE_AA)
     if state.error_message:
-        cv2.putText(canvas, "Blad stanu kostki:", (34, 252), FONT_TITLE, 0.66, ERROR, 1, cv2.LINE_AA)
-        cv2.putText(canvas, state.error_message[:52], (34, 284), FONT_BODY, 0.48, ERROR, 1, cv2.LINE_AA)
+        cv2.putText(canvas, "Blad stanu kostki:", (38, 252), FONT_TITLE, 0.66, ERROR, 1, cv2.LINE_AA)
+        cv2.putText(canvas, state.error_message[:52], (38, 284), FONT_BODY, 0.48, ERROR, 1, cv2.LINE_AA)
     return canvas
 
 
@@ -1038,8 +1233,10 @@ def capture_faces(
 
 
 def run_app() -> None:
+    global REVIEW_MOUSE_ACTION
     configure_opencv_logging()
     cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+    cv2.setMouseCallback(WINDOW_NAME, handle_mouse_event)
     cv2.resizeWindow(WINDOW_NAME, 1400, 900)
     report = ScanReport()
     experiment_config = load_optional_json(EXPERIMENT_CONFIG_PATH)
@@ -1066,12 +1263,27 @@ def run_app() -> None:
     captures: dict[str, FaceCapture] = {}
     while True:
         captures, last_frame = capture_faces(camera_index, report, captures)
+        REVIEW_MOUSE_ACTION = None
         review = build_review_state(captures, report, ground_truth)
 
         while True:
             review_view = draw_review_ui(last_frame, review)
             cv2.imshow(WINDOW_NAME, review_view)
-            key = cv2.waitKeyEx(0)
+            key = cv2.waitKeyEx(30)
+            mouse_action = REVIEW_MOUSE_ACTION
+            REVIEW_MOUSE_ACTION = None
+            if mouse_action == "notation":
+                review.solution_mode = "notation"
+                continue
+            if mouse_action == "beginner":
+                review.solution_mode = "beginner"
+                continue
+            if mouse_action == "prev":
+                retreat_solution_step(review)
+                continue
+            if mouse_action == "next":
+                advance_solution_step(review)
+                continue
             if window_was_closed():
                 latest_report_path, archive_report_path = build_report_paths(report)
                 report.save(latest_report_path)
@@ -1080,6 +1292,7 @@ def run_app() -> None:
                 return
             if key in (13, 10):
                 review.faces, review.cube_state, review.solution, review.error_message = evaluate_faces(review.faces, report, ground_truth)
+                reset_solution_progress(review)
                 latest_report_path, archive_report_path = build_report_paths(report)
                 report.save(latest_report_path)
                 report.save(archive_report_path)
