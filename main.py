@@ -389,8 +389,25 @@ def warm_color_scores(blue: float, green: float, red: float, h: float, a: float,
     }
 
 
+def is_weak_light_orange_candidate(blue: float, green: float, red: float, h: float, a: float, b: float) -> bool:
+    total = max(red + green + blue, 1.0)
+    green_ratio = green / total
+    red_ratio = red / total
+    return (
+        9 <= h <= 18.5
+        and 150 <= a <= 178
+        and b >= 185
+        and green - blue >= 45
+        and green_ratio >= 0.25
+        and red_ratio <= 0.72
+    )
+
+
 def classify_warm_color(blue: float, green: float, red: float, h: float, s: float, v: float, a: float, b: float) -> tuple[str, float]:
     red_hue = h >= 170 or h <= 8
+
+    if is_weak_light_orange_candidate(blue, green, red, h, a, b):
+        return "O", 0.86
 
     # Zimne swiatlo potrafi przesunac pomaranczowy w okolice czerwonego hue.
     # LAB zwykle nadal zostawia go mniej "magenta" niz prawdziwy czerwony.
@@ -398,6 +415,9 @@ def classify_warm_color(blue: float, green: float, red: float, h: float, s: floa
         return "O", 0.78
 
     scores = warm_color_scores(blue, green, red, h, a, b)
+    if 9 <= h <= 18.5 and b >= 185 and green - blue >= 35:
+        scores["O"] -= 18
+        scores["R"] += 24
     if red_hue and a < 178 and b >= 155 and green >= 20:
         scores["R"] += 18
         scores["O"] -= 8
