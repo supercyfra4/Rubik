@@ -14,7 +14,11 @@ import numpy as np
 
 WINDOW_NAME = "Rubik Cube Scanner"
 REPORT_PATH = Path("scan_report.json")
+FPS_REPORT_PATH = Path("fps_report.json")
+FPS_SUMMARY_PATH = Path("fps_summary.json")
+SCAN_PREDICTIONS_PATH = Path("scan_predictions.txt")
 REPORTS_DIR = Path("reports")
+SCAN_SCREENSHOTS_DIR = REPORTS_DIR / "screenshots"
 EXPERIMENT_CONFIG_PATH = Path("experiment_config.json")
 GROUND_TRUTH_PATH = Path("ground_truth_faces.json")
 DISPLAY_FRAME_SIZE = (1280, 720)
@@ -167,6 +171,130 @@ class FaceCapture:
 
 
 @dataclass
+class FpsPhaseTracker:
+    phase: str
+    total_frames: int = 0
+    total_duration_seconds: float = 0.0
+    samples: list[dict] = field(default_factory=list)
+    segments: list[dict] = field(default_factory=list)
+    _segment_started_at: float | None = None
+    _segment_started_perf: float | None = None
+    _segment_frames: int = 0
+    _window_started_perf: float | None = None
+    _window_frames: int = 0
+
+    def start_segment(self) -> None:
+        if self._segment_started_perf is not None:
+            return
+        now_perf = time.perf_counter()
+        self._segment_started_at = time.time()
+        self._segment_started_perf = now_perf
+        self._segment_frames = 0
+        self._window_started_perf = now_perf
+        self._window_frames = 0
+
+    def record_frame(self) -> None:
+        if self._segment_started_perf is None:
+            self.start_segment()
+        self.total_frames += 1
+        self._segment_frames += 1
+        self._window_frames += 1
+        now_perf = time.perf_counter()
+        if self._window_started_perf is not None and now_perf - self._window_started_perf >= 1.0:
+            self._flush_window(now_perf)
+
+    def end_segment(self) -> None:
+        if self._segment_started_perf is None:
+            return
+        now_perf = time.perf_counter()
+        self._flush_window(now_perf)
+        duration = max(0.0, now_perf - self._segment_started_perf)
+        self.total_duration_seconds += duration
+        self.segments.append(
+            {
+                "started_at": self._segment_started_at,
+                "ended_at": time.time(),
+                "duration_seconds": round(duration, 3),
+                "frames": self._segment_frames,
+                "average_fps": round(self._segment_frames / duration, 3) if duration > 0 else None,
+            }
+        )
+        self._segment_started_at = None
+        self._segment_started_perf = None
+        self._segment_frames = 0
+        self._window_started_perf = None
+        self._window_frames = 0
+
+    def snapshot(self) -> dict:
+        duration = self.total_duration_seconds
+        frames = self.total_frames
+        if self._segment_started_perf is not None:
+            duration += max(0.0, time.perf_counter() - self._segment_started_perf)
+        sample_fps = [sample["average_fps"] for sample in self.samples]
+        return {
+            "phase": self.phase,
+            "frames": frames,
+            "active_duration_seconds": round(duration, 3),
+            "average_fps": round(frames / duration, 3) if duration > 0 else None,
+            "sample_min_fps": round(min(sample_fps), 3) if sample_fps else None,
+            "sample_max_fps": round(max(sample_fps), 3) if sample_fps else None,
+            "sample_mean_fps": round(float(np.mean(sample_fps)), 3) if sample_fps else None,
+            "samples": self.samples,
+            "segments": self.segments,
+        }
+
+    def _flush_window(self, now_perf: float) -> None:
+        if self._window_started_perf is None or self._window_frames == 0:
+            return
+        duration = max(0.0, now_perf - self._window_started_perf)
+        if duration > 0:
+            self.samples.append(
+                {
+                    "captured_at": time.time(),
+                    "duration_seconds": round(duration, 3),
+                    "frames": self._window_frames,
+                    "average_fps": round(self._window_frames / duration, 3),
+                }
+            )
+        self._window_started_perf = now_perf
+        self._window_frames = 0
+
+
+@dataclass
+class FpsTracker:
+    phases: dict[str, FpsPhaseTracker] = field(
+        default_factory=lambda: {
+            "scanning": FpsPhaseTracker("scanning"),
+            "review": FpsPhaseTracker("review"),
+        }
+    )
+    active_phase: str | None = None
+
+    def start_phase(self, phase: str) -> None:
+        if self.active_phase == phase:
+            return
+        self.end_active_phase()
+        self.phases[phase].start_segment()
+        self.active_phase = phase
+
+    def record_frame(self, phase: str) -> None:
+        self.start_phase(phase)
+        self.phases[phase].record_frame()
+
+    def end_active_phase(self) -> None:
+        if self.active_phase is None:
+            return
+        self.phases[self.active_phase].end_segment()
+        self.active_phase = None
+
+    def snapshot(self) -> dict:
+        return {
+            "generated_at": time.time(),
+            "phases": {phase: tracker.snapshot() for phase, tracker in self.phases.items()},
+        }
+
+
+@dataclass
 class ScanReport:
     started_at: float = field(default_factory=time.time)
     experiment: dict = field(default_factory=dict)
@@ -175,6 +303,7 @@ class ScanReport:
     classification: list[dict] = field(default_factory=list)
     solver: dict = field(default_factory=dict)
     metrics: dict = field(default_factory=dict)
+    performance: dict = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
 
     def save(self, path: Path) -> None:
@@ -186,6 +315,7 @@ class ScanReport:
             "classification": self.classification,
             "solver": self.solver,
             "metrics": self.metrics,
+            "performance": self.performance,
             "notes": self.notes,
         }
         path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -228,6 +358,50 @@ def slugify(value: str) -> str:
     while "__" in slug:
         slug = slug.replace("__", "_")
     return slug or "unnamed"
+
+
+def save_scan_screenshots(
+    raw_frame: np.ndarray,
+    annotated_frame: np.ndarray,
+    report: ScanReport,
+    center_color: str,
+    captured_at: float,
+) -> dict[str, str]:
+    trial_id = slugify(str(report.trial.get("trial_id", f"trial_{int(report.started_at)}")))
+    screenshot_dir = SCAN_SCREENSHOTS_DIR / trial_id
+    screenshot_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = time.strftime("%Y%m%d_%H%M%S", time.localtime(captured_at))
+    millis = int((captured_at % 1) * 1000)
+    prefix = f"{timestamp}_{millis:03d}__{center_color}"
+    paths = {
+        "raw": screenshot_dir / f"{prefix}__raw.png",
+        "annotated": screenshot_dir / f"{prefix}__annotated.png",
+    }
+    saved_paths: dict[str, str] = {}
+    for variant, path in paths.items():
+        frame = raw_frame if variant == "raw" else annotated_frame
+        if cv2.imwrite(str(path), frame):
+            saved_paths[variant] = str(path)
+        else:
+            report.notes.append(f"Nie udalo sie zapisac screenshotu: {path}")
+    return saved_paths
+
+
+def save_scan_predictions_report(captures: dict[str, FaceCapture], report: ScanReport) -> None:
+    REPORTS_DIR.mkdir(exist_ok=True)
+    lines = []
+    for center_color in SCAN_ORDER:
+        if center_color not in captures:
+            continue
+        predicted_colors = "".join(sticker.color_code for sticker in captures[center_color].stickers)
+        lines.append(f"{center_color}_PRED:{predicted_colors}")
+    payload = "\n".join(lines) + ("\n" if lines else "")
+    SCAN_PREDICTIONS_PATH.write_text(payload, encoding="utf-8")
+
+    trial_id = slugify(str(report.trial.get("trial_id", f"trial_{int(report.started_at)}")))
+    archive_path = REPORTS_DIR / f"{trial_id}__predictions.txt"
+    archive_path.write_text(payload, encoding="utf-8")
+    report.trial["predictions_report"] = str(archive_path)
 
 
 def normalize_ground_truth_faces(payload: dict) -> dict[str, list[str]]:
@@ -818,6 +992,53 @@ def build_report_paths(report: ScanReport) -> tuple[Path, Path]:
     return REPORT_PATH, REPORTS_DIR / filename
 
 
+def save_reports(report: ScanReport, fps_tracker: FpsTracker) -> None:
+    report.performance = fps_tracker.snapshot()
+    latest_report_path, archive_report_path = build_report_paths(report)
+    report.save(latest_report_path)
+    report.save(archive_report_path)
+    fps_payload = json.dumps(report.performance, indent=2)
+    FPS_REPORT_PATH.write_text(fps_payload, encoding="utf-8")
+    fps_archive_path = archive_report_path.with_name(f"{archive_report_path.stem}__fps.json")
+    fps_archive_path.write_text(fps_payload, encoding="utf-8")
+    save_fps_summary()
+
+
+def save_fps_summary() -> None:
+    runs: list[dict] = []
+    for path in sorted(REPORTS_DIR.glob("*__fps.json")):
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        phases = payload.get("phases", {})
+        runs.append(
+            {
+                "report": path.name,
+                "scanning_average_fps": phases.get("scanning", {}).get("average_fps"),
+                "review_average_fps": phases.get("review", {}).get("average_fps"),
+            }
+        )
+
+    def summarize_phase(key: str) -> dict:
+        values = [float(run[key]) for run in runs if run.get(key) is not None]
+        return {
+            "runs_with_data": len(values),
+            "mean_fps": round(float(np.mean(values)), 3) if values else None,
+            "min_fps": round(min(values), 3) if values else None,
+            "max_fps": round(max(values), 3) if values else None,
+        }
+
+    summary = {
+        "generated_at": time.time(),
+        "runs_total": len(runs),
+        "scanning": summarize_phase("scanning_average_fps"),
+        "review": summarize_phase("review_average_fps"),
+        "runs": runs,
+    }
+    FPS_SUMMARY_PATH.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+
+
 def build_cube_state(results: dict[str, list[str]]) -> str:
     return "".join("".join(results[face_id]) for face_id in FACE_ORDER)
 
@@ -1165,6 +1386,7 @@ def draw_review_ui(base_frame: np.ndarray, state: ReviewState) -> np.ndarray:
 def capture_faces(
     camera_index: int,
     report: ScanReport,
+    fps_tracker: FpsTracker,
     captures: dict[str, FaceCapture] | None = None,
 ) -> tuple[dict[str, FaceCapture], np.ndarray]:
     cap = open_camera_capture(camera_index)
@@ -1179,6 +1401,7 @@ def capture_faces(
     report.trial["stabilization_window"] = STABILIZATION_WINDOW
     report.trial["scan_order"] = SCAN_ORDER
     report.trial["scan_guides"] = SCAN_GUIDES
+    fps_tracker.start_phase("scanning")
     try:
         while True:
             ok, frame = cap.read()
@@ -1201,6 +1424,7 @@ def capture_faces(
                 status_message,
             )
             show_frame(scan_view)
+            fps_tracker.record_frame("scanning")
             key = cv2.waitKeyEx(1)
             if window_was_closed():
                 raise KeyboardInterrupt
@@ -1210,12 +1434,14 @@ def capture_faces(
             if key == ord("r"):
                 captures.clear()
                 report.captures = []
+                save_scan_predictions_report(captures, report)
                 sticker_history.clear()
                 status_message = "Reset wykonany. Zacznij skanowanie od pierwszej wskazanej sciany."
                 report.notes.append("Reset skanu wykonany przez uzytkownika.")
                 continue
             if key in UNDO_KEYS:
                 undone = undo_last_capture(captures, report)
+                save_scan_predictions_report(captures, report)
                 sticker_history.clear()
                 if undone:
                     status_message = f"Cofnieto sciane {undone}. Zeskanuj ja ponownie po sprawdzeniu kadru."
@@ -1242,6 +1468,25 @@ def capture_faces(
                     saturation_mean=float(np.mean([s.hsv[1] for s in captured_stickers])),
                 )
                 captures[center_color] = capture
+                save_scan_predictions_report(captures, report)
+                next_color = next_scan_color(captures)
+                if next_color:
+                    status_message = (
+                        f"Zapisano sciane {center_color}. Sprawdz miniatury; jesli jest blad, nacisnij Z. "
+                        f"Potem skanuj sciane {next_color}."
+                    )
+                else:
+                    status_message = "Zapisano komplet 6 scian. Sprawdz miniatury; Z cofa ostatni skan, ENTER przechodzi do review."
+                annotated_scan_view = draw_scan_ui(
+                    frame,
+                    polygons,
+                    captured_stickers,
+                    captures,
+                    next_color,
+                    len(sticker_history),
+                    status_message,
+                )
+                screenshot_paths = save_scan_screenshots(frame, annotated_scan_view, report, center_color, captured_at)
                 report.captures.append(
                     {
                         "center_color": center_color,
@@ -1251,6 +1496,7 @@ def capture_faces(
                         "brightness_mean": round(capture.brightness_mean, 2),
                         "saturation_mean": round(capture.saturation_mean, 2),
                         "mean_confidence": round(float(np.mean([s.confidence for s in captured_stickers])), 3),
+                        "screenshots": screenshot_paths,
                         "frame_observations": frame_observations,
                         "stickers": [
                             {
@@ -1266,14 +1512,6 @@ def capture_faces(
                     }
                 )
                 sticker_history.clear()
-                next_color = next_scan_color(captures)
-                if next_color:
-                    status_message = (
-                        f"Zapisano sciane {center_color}. Sprawdz miniatury; jesli jest blad, nacisnij Z. "
-                        f"Potem skanuj sciane {next_color}."
-                    )
-                else:
-                    status_message = "Zapisano komplet 6 scian. Sprawdz miniatury; Z cofa ostatni skan, ENTER przechodzi do review."
             if key in (13, 10) and len(captures) == 6:
                 return captures, last_frame
     finally:
@@ -1290,6 +1528,7 @@ def run_app() -> None:
     cv2.setMouseCallback(WINDOW_NAME, handle_mouse_event)
     cv2.resizeWindow(WINDOW_NAME, 1400, 788)
     report = ScanReport()
+    fps_tracker = FpsTracker()
     experiment_config = load_optional_json(EXPERIMENT_CONFIG_PATH)
     ground_truth_payload = load_optional_json(GROUND_TRUTH_PATH)
     ground_truth = normalize_ground_truth_faces(ground_truth_payload) if ground_truth_payload else None
@@ -1313,13 +1552,21 @@ def run_app() -> None:
 
     captures: dict[str, FaceCapture] = {}
     while True:
-        captures, last_frame = capture_faces(camera_index, report, captures)
+        try:
+            captures, last_frame = capture_faces(camera_index, report, fps_tracker, captures)
+        except KeyboardInterrupt:
+            fps_tracker.end_active_phase()
+            save_reports(report, fps_tracker)
+            cv2.destroyAllWindows()
+            return
         REVIEW_MOUSE_ACTION = None
         review = build_review_state(captures, report, ground_truth)
+        fps_tracker.start_phase("review")
 
         while True:
             review_view = draw_review_ui(last_frame, review)
             show_frame(review_view)
+            fps_tracker.record_frame("review")
             key = cv2.waitKeyEx(30)
             mouse_action = REVIEW_MOUSE_ACTION
             REVIEW_MOUSE_ACTION = None
@@ -1336,31 +1583,26 @@ def run_app() -> None:
                 advance_solution_step(review)
                 continue
             if window_was_closed():
-                latest_report_path, archive_report_path = build_report_paths(report)
-                report.save(latest_report_path)
-                report.save(archive_report_path)
+                fps_tracker.end_active_phase()
+                save_reports(report, fps_tracker)
                 cv2.destroyAllWindows()
                 return
             if key in (13, 10):
                 review.faces, review.cube_state, review.solution, review.error_message = evaluate_faces(review.faces, report, ground_truth)
                 reset_solution_progress(review)
-                latest_report_path, archive_report_path = build_report_paths(report)
-                report.save(latest_report_path)
-                report.save(archive_report_path)
+                save_reports(report, fps_tracker)
                 continue
             action = handle_review_key(review, key, report, ground_truth)
             if action == "quit":
-                latest_report_path, archive_report_path = build_report_paths(report)
-                report.save(latest_report_path)
-                report.save(archive_report_path)
+                fps_tracker.end_active_phase()
+                save_reports(report, fps_tracker)
                 cv2.destroyAllWindows()
                 return
             if action == "scan":
                 break
 
-    latest_report_path, archive_report_path = build_report_paths(report)
-    report.save(latest_report_path)
-    report.save(archive_report_path)
+    fps_tracker.end_active_phase()
+    save_reports(report, fps_tracker)
     cv2.destroyAllWindows()
 
 

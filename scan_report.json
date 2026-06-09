@@ -1,5 +1,5 @@
 {
-  "started_at": 1778108419.5403962,
+  "started_at": 1780174021.6878262,
   "experiment": {
     "name": "rubik_stage2_research",
     "operator": "unknown",
@@ -7,7 +7,7 @@
     "input_source": "camera"
   },
   "trial": {
-    "trial_id": "trial_1778108419",
+    "trial_id": "trial_1780174021",
     "scene_label": "unlabeled_scene",
     "lighting_condition": "unlabeled",
     "preprocess_variant": "balanced_clahe",
@@ -52,120 +52,125 @@
         "right": "O",
         "hint": "niebieska do kamery, bialy center u gory"
       }
-    }
+    },
+    "predictions_report": "reports\\trial_1780174021__predictions.txt"
   },
   "captures": [
     {
       "center_color": "W",
       "detected_center_color": "W",
       "stabilized_frames": 7,
-      "captured_at": 1778108448.479304,
-      "brightness_mean": 229.22,
-      "saturation_mean": 165.67,
-      "mean_confidence": 0.926,
+      "captured_at": 1780174030.001893,
+      "brightness_mean": 172.44,
+      "saturation_mean": 168.78,
+      "mean_confidence": 0.837,
+      "screenshots": {
+        "raw": "reports\\screenshots\\trial_1780174021\\20260530_224710_001__W__raw.png",
+        "annotated": "reports\\screenshots\\trial_1780174021\\20260530_224710_001__W__annotated.png"
+      },
       "frame_observations": {
-        "brightness_mean": 98.65,
-        "saturation_mean": 63.92,
-        "contrast_std": 84.31,
-        "blur_laplacian_var": 181.86
+        "brightness_mean": 78.05,
+        "saturation_mean": 74.27,
+        "contrast_std": 74.52,
+        "blur_laplacian_var": 419.48
       },
       "stickers": [
         {
           "index": 0,
           "bgr": [
-            255.0,
-            231.0,
-            217.0
+            25.0,
+            17.0,
+            101.0
           ],
           "hsv": [
-            110.13,
-            37.0,
-            255.0
+            176.05,
+            215.0,
+            101.0
           ],
           "lab": [
-            233.0,
-            129.0,
-            114.0
+            54.0,
+            164.0,
+            148.0
           ],
-          "color_code": "W",
-          "confidence": 0.92
+          "color_code": "R",
+          "confidence": 0.75
         },
         {
           "index": 1,
           "bgr": [
-            0.0,
-            66.0,
-            175.0
+            46.0,
+            125.0,
+            137.0
           ],
           "hsv": [
-            11.32,
-            255.0,
-            175.0
+            24.73,
+            170.0,
+            137.0
           ],
           "lab": [
-            108.0,
-            170.0,
-            198.0
+            132.0,
+            122.0,
+            171.0
           ],
           "color_code": "O",
-          "confidence": 0.96
+          "confidence": 0.663
         },
         {
           "index": 2,
           "bgr": [
-            74.0,
-            240.0,
-            87.0
+            13.0,
+            14.0,
+            109.0
           ],
           "hsv": [
-            57.41,
-            176.0,
-            240.0
+            0.57,
+            226.0,
+            109.0
           ],
           "lab": [
-            215.0,
-            59.0,
-            193.0
+            57.0,
+            168.0,
+            156.0
           ],
-          "color_code": "G",
-          "confidence": 0.9
+          "color_code": "R",
+          "confidence": 0.75
         },
         {
           "index": 3,
           "bgr": [
-            201.0,
-            94.0,
-            0.0
+            251.0,
+            214.0,
+            184.0
           ],
           "hsv": [
-            105.98,
-            255.0,
-            201.0
+            105.73,
+            68.0,
+            251.0
           ],
           "lab": [
-            100.0,
-            139.0,
-            62.0
+            216.0,
+            126.0,
+            107.0
           ],
-          "color_code": "B",
-          "confidence": 0.92
+          "color_code": "W",
+          "confidence": 0.86
         },
         {
           "index": 4,
           "bgr": [
-            253.0,
-            216.0,
-            205.0
+            117.0,
+            117.0,
+            119.0
           ],
           "hsv": [
-            113.3,
-            47.0,
-            253.0
+            163.62,
+            21.0,
+            122.0
           ],
           "lab": [
-            221.0,
-            132.0,
-            109.0
+            126.0,
+            130.0,
+            129.0
           ],
           "color_code": "W",
           "confidence": 0.99
@@ -173,81 +178,81 @@
         {
           "index": 5,
           "bgr": [
-            51.0,
-            221.0,
-            63.0
+            34.0,
+            75.0,
+            167.0
           ],
           "hsv": [
-            58.06,
-            196.0,
+            9.17,
+            203.0,
+            167.0
+          ],
+          "lab": [
+            111.0,
+            163.0,
+            169.0
+          ],
+          "color_code": "R",
+          "confidence": 0.696
+        },
+        {
+          "index": 6,
+          "bgr": [
+            24.0,
+            244.0,
+            214.0
+          ],
+          "hsv": [
+            34.25,
+            230.0,
+            244.0
+          ],
+          "lab": [
+            233.0,
+            95.0,
+            215.0
+          ],
+          "color_code": "Y",
+          "confidence": 0.96
+        },
+        {
+          "index": 7,
+          "bgr": [
+            61.0,
+            221.0,
+            58.0
+          ],
+          "hsv": [
+            60.87,
+            189.0,
             221.0
           ],
           "lab": [
             199.0,
             58.0,
-            194.0
+            191.0
           ],
           "color_code": "G",
           "confidence": 0.9
         },
         {
-          "index": 6,
-          "bgr": [
-            255.0,
-            224.0,
-            213.0
-          ],
-          "hsv": [
-            112.22,
-            41.0,
-            255.0
-          ],
-          "lab": [
-            228.0,
-            131.0,
-            111.0
-          ],
-          "color_code": "W",
-          "confidence": 0.92
-        },
-        {
-          "index": 7,
-          "bgr": [
-            0.0,
-            98.0,
-            225.0
-          ],
-          "hsv": [
-            12.98,
-            255.0,
-            225.0
-          ],
-          "lab": [
-            145.0,
-            174.0,
-            197.0
-          ],
-          "color_code": "O",
-          "confidence": 0.86
-        },
-        {
           "index": 8,
           "bgr": [
-            25.0,
-            226.0,
-            238.0
+            46.0,
+            67.0,
+            200.0
           ],
           "hsv": [
-            28.32,
-            229.0,
-            238.0
+            3.9,
+            197.0,
+            200.0
           ],
           "lab": [
-            225.0,
-            114.0,
-            213.0
+            122.0,
+            179.0,
+            169.0
           ],
-          "color_code": "Y",
+          "color_code": "R",
           "confidence": 0.96
         }
       ]
@@ -256,113 +261,117 @@
       "center_color": "R",
       "detected_center_color": "R",
       "stabilized_frames": 7,
-      "captured_at": 1778108456.744637,
-      "brightness_mean": 230.78,
-      "saturation_mean": 193.11,
-      "mean_confidence": 0.943,
+      "captured_at": 1780174035.5269783,
+      "brightness_mean": 176.89,
+      "saturation_mean": 177.33,
+      "mean_confidence": 0.908,
+      "screenshots": {
+        "raw": "reports\\screenshots\\trial_1780174021\\20260530_224715_526__R__raw.png",
+        "annotated": "reports\\screenshots\\trial_1780174021\\20260530_224715_526__R__annotated.png"
+      },
       "frame_observations": {
-        "brightness_mean": 99.12,
-        "saturation_mean": 56.37,
-        "contrast_std": 86.37,
-        "blur_laplacian_var": 194.61
+        "brightness_mean": 78.0,
+        "saturation_mean": 76.25,
+        "contrast_std": 69.23,
+        "blur_laplacian_var": 414.98
       },
       "stickers": [
         {
           "index": 0,
           "bgr": [
-            19.0,
-            0.0,
-            168.0
+            28.0,
+            173.0,
+            150.0
           ],
           "hsv": [
-            176.7,
-            255.0,
-            168.0
+            34.14,
+            207.0,
+            173.0
           ],
           "lab": [
-            78.0,
-            200.0,
-            166.0
+            170.0,
+            103.0,
+            191.0
           ],
-          "color_code": "R",
+          "color_code": "Y",
           "confidence": 0.96
         },
         {
           "index": 1,
           "bgr": [
-            6.0,
-            247.0,
-            239.0
+            82.0,
+            48.0,
+            16.0
           ],
           "hsv": [
-            31.0,
-            249.0,
-            247.0
+            105.47,
+            208.0,
+            82.0
           ],
           "lab": [
-            239.0,
-            104.0,
-            219.0
+            49.0,
+            130.0,
+            103.0
           ],
-          "color_code": "Y",
-          "confidence": 0.96
+          "color_code": "B",
+          "confidence": 0.78
         },
         {
           "index": 2,
           "bgr": [
-            18.0,
-            248.0,
-            241.0
+            141.0,
+            147.0,
+            151.0
           ],
           "hsv": [
-            30.88,
-            236.0,
-            248.0
+            18.89,
+            18.0,
+            151.0
           ],
           "lab": [
-            240.0,
-            104.0,
-            218.0
+            156.0,
+            128.0,
+            132.0
           ],
-          "color_code": "Y",
-          "confidence": 0.96
+          "color_code": "W",
+          "confidence": 0.86
         },
         {
           "index": 3,
           "bgr": [
-            255.0,
-            239.0,
-            218.0
+            252.0,
+            124.0,
+            0.0
           ],
           "hsv": [
-            102.83,
-            36.0,
-            255.0
+            105.66,
+            255.0,
+            252.0
           ],
           "lab": [
-            238.0,
-            124.0,
-            118.0
+            136.0,
+            149.0,
+            56.0
           ],
-          "color_code": "W",
+          "color_code": "B",
           "confidence": 0.92
         },
         {
           "index": 4,
           "bgr": [
-            34.0,
+            2.0,
             0.0,
-            199.0
+            115.0
           ],
           "hsv": [
-            174.88,
+            179.03,
             255.0,
-            199.0
+            115.0
           ],
           "lab": [
-            103.0,
-            198.0,
-            168.0
+            56.0,
+            174.0,
+            160.0
           ],
           "color_code": "R",
           "confidence": 0.99
@@ -370,79 +379,79 @@
         {
           "index": 5,
           "bgr": [
-            64.0,
-            230.0,
-            68.0
+            30.0,
+            70.0,
+            172.0
           ],
           "hsv": [
-            59.22,
-            184.0,
-            230.0
+            8.42,
+            211.0,
+            172.0
           ],
           "lab": [
-            206.0,
-            57.0,
-            193.0
+            110.0,
+            168.0,
+            171.0
           ],
-          "color_code": "G",
-          "confidence": 0.9
+          "color_code": "R",
+          "confidence": 0.918
         },
         {
           "index": 6,
           "bgr": [
-            19.0,
-            238.0,
-            237.0
+            43.0,
+            138.0,
+            254.0
           ],
           "hsv": [
-            30.0,
-            235.0,
-            238.0
+            13.86,
+            212.0,
+            254.0
           ],
           "lab": [
-            233.0,
-            108.0,
-            216.0
+            176.0,
+            166.0,
+            194.0
           ],
-          "color_code": "Y",
-          "confidence": 0.96
+          "color_code": "O",
+          "confidence": 0.86
         },
         {
           "index": 7,
           "bgr": [
-            237.0,
-            131.0,
-            0.0
+            32.0,
+            34.0,
+            196.0
           ],
           "hsv": [
-            103.33,
-            255.0,
-            237.0
+            0.39,
+            213.0,
+            196.0
           ],
           "lab": [
-            137.0,
-            136.0,
-            65.0
+            109.0,
+            189.0,
+            171.0
           ],
-          "color_code": "B",
-          "confidence": 0.92
+          "color_code": "R",
+          "confidence": 0.96
         },
         {
           "index": 8,
           "bgr": [
-            255.0,
-            237.0,
-            222.0
+            197.0,
+            188.0,
+            184.0
           ],
           "hsv": [
-            105.93,
-            33.0,
-            255.0
+            117.25,
+            17.0,
+            197.0
           ],
           "lab": [
-            238.0,
-            127.0,
-            116.0
+            194.0,
+            128.0,
+            123.0
           ],
           "color_code": "W",
           "confidence": 0.92
@@ -453,113 +462,117 @@
       "center_color": "G",
       "detected_center_color": "G",
       "stabilized_frames": 7,
-      "captured_at": 1778108465.830528,
-      "brightness_mean": 230.22,
-      "saturation_mean": 186.44,
-      "mean_confidence": 0.928,
+      "captured_at": 1780174041.3301237,
+      "brightness_mean": 186.22,
+      "saturation_mean": 185.0,
+      "mean_confidence": 0.844,
+      "screenshots": {
+        "raw": "reports\\screenshots\\trial_1780174021\\20260530_224721_330__G__raw.png",
+        "annotated": "reports\\screenshots\\trial_1780174021\\20260530_224721_330__G__annotated.png"
+      },
       "frame_observations": {
-        "brightness_mean": 97.07,
-        "saturation_mean": 64.36,
-        "contrast_std": 83.35,
-        "blur_laplacian_var": 194.48
+        "brightness_mean": 78.01,
+        "saturation_mean": 77.77,
+        "contrast_std": 68.52,
+        "blur_laplacian_var": 390.72
       },
       "stickers": [
         {
           "index": 0,
           "bgr": [
-            16.0,
-            0.0,
-            165.0
+            221.0,
+            104.0,
+            13.0
           ],
           "hsv": [
-            177.19,
-            255.0,
-            165.0
+            106.98,
+            239.0,
+            221.0
           ],
           "lab": [
-            74.0,
-            201.0,
-            166.0
-          ],
-          "color_code": "R",
-          "confidence": 0.96
-        },
-        {
-          "index": 1,
-          "bgr": [
-            254.0,
-            233.0,
-            229.0
-          ],
-          "hsv": [
-            115.4,
-            25.0,
-            254.0
-          ],
-          "lab": [
-            236.0,
-            131.0,
-            118.0
-          ],
-          "color_code": "W",
-          "confidence": 0.92
-        },
-        {
-          "index": 2,
-          "bgr": [
-            207.0,
-            95.0,
-            0.0
-          ],
-          "hsv": [
-            106.17,
-            255.0,
-            207.0
-          ],
-          "lab": [
-            102.0,
-            142.0,
-            61.0
+            117.0,
+            148.0,
+            63.0
           ],
           "color_code": "B",
           "confidence": 0.92
         },
         {
-          "index": 3,
+          "index": 1,
           "bgr": [
-            254.0,
-            235.0,
-            227.0
+            22.0,
+            105.0,
+            112.0
           ],
           "hsv": [
-            109.37,
-            26.0,
-            254.0
+            27.05,
+            205.0,
+            112.0
           ],
           "lab": [
-            237.0,
-            128.0,
-            119.0
+            111.0,
+            122.0,
+            172.0
           ],
-          "color_code": "W",
+          "color_code": "O",
+          "confidence": 0.549
+        },
+        {
+          "index": 2,
+          "bgr": [
+            46.0,
+            128.0,
+            64.0
+          ],
+          "hsv": [
+            52.65,
+            164.0,
+            128.0
+          ],
+          "lab": [
+            122.0,
+            91.0,
+            166.0
+          ],
+          "color_code": "G",
+          "confidence": 0.74
+        },
+        {
+          "index": 3,
+          "bgr": [
+            242.0,
+            118.0,
+            0.0
+          ],
+          "hsv": [
+            105.46,
+            255.0,
+            242.0
+          ],
+          "lab": [
+            129.0,
+            147.0,
+            57.0
+          ],
+          "color_code": "B",
           "confidence": 0.92
         },
         {
           "index": 4,
           "bgr": [
-            65.0,
-            222.0,
-            56.0
+            66.0,
+            176.0,
+            74.0
           ],
           "hsv": [
-            61.45,
-            190.0,
-            222.0
+            57.33,
+            160.0,
+            176.0
           ],
           "lab": [
-            199.0,
-            58.0,
-            189.0
+            164.0,
+            77.0,
+            175.0
           ],
           "color_code": "G",
           "confidence": 0.99
@@ -567,82 +580,82 @@
         {
           "index": 5,
           "bgr": [
-            245.0,
-            124.0,
-            0.0
+            126.0,
+            129.0,
+            137.0
           ],
           "hsv": [
-            104.97,
-            255.0,
-            245.0
+            7.33,
+            21.0,
+            137.0
           ],
           "lab": [
-            134.0,
-            144.0,
-            59.0
+            139.0,
+            131.0,
+            131.0
           ],
-          "color_code": "B",
-          "confidence": 0.92
+          "color_code": "W",
+          "confidence": 0.86
         },
         {
           "index": 6,
           "bgr": [
-            4.0,
-            237.0,
-            241.0
+            33.0,
+            127.0,
+            254.0
           ],
           "hsv": [
-            29.35,
-            251.0,
-            241.0
+            12.78,
+            222.0,
+            254.0
           ],
           "lab": [
-            233.0,
-            110.0,
-            217.0
+            171.0,
+            173.0,
+            195.0
           ],
-          "color_code": "Y",
-          "confidence": 0.96
+          "color_code": "O",
+          "confidence": 0.86
         },
         {
           "index": 7,
           "bgr": [
-            59.0,
-            229.0,
-            70.0
+            10.0,
+            85.0,
+            212.0
           ],
           "hsv": [
-            58.36,
-            190.0,
-            229.0
+            11.01,
+            243.0,
+            212.0
           ],
           "lab": [
-            205.0,
-            57.0,
-            195.0
+            134.0,
+            175.0,
+            188.0
           ],
-          "color_code": "G",
-          "confidence": 0.9
+          "color_code": "O",
+          "confidence": 0.86
         },
         {
           "index": 8,
           "bgr": [
-            24.0,
-            125.0,
-            255.0
+            75.0,
+            194.0,
+            97.0
           ],
           "hsv": [
-            13.03,
-            231.0,
-            255.0
+            53.78,
+            156.0,
+            194.0
           ],
           "lab": [
-            171.0,
-            174.0,
-            198.0
+            180.0,
+            78.0,
+            178.0
           ],
-          "color_code": "O",
-          "confidence": 0.86
+          "color_code": "G",
+          "confidence": 0.9
         }
       ]
     },
@@ -650,93 +663,97 @@
       "center_color": "Y",
       "detected_center_color": "Y",
       "stabilized_frames": 7,
-      "captured_at": 1778108472.8372555,
-      "brightness_mean": 209.44,
-      "saturation_mean": 223.56,
-      "mean_confidence": 0.903,
+      "captured_at": 1780174046.3192117,
+      "brightness_mean": 174.78,
+      "saturation_mean": 148.89,
+      "mean_confidence": 0.876,
+      "screenshots": {
+        "raw": "reports\\screenshots\\trial_1780174021\\20260530_224726_319__Y__raw.png",
+        "annotated": "reports\\screenshots\\trial_1780174021\\20260530_224726_319__Y__annotated.png"
+      },
       "frame_observations": {
-        "brightness_mean": 94.86,
-        "saturation_mean": 68.6,
-        "contrast_std": 78.82,
-        "blur_laplacian_var": 169.89
+        "brightness_mean": 76.43,
+        "saturation_mean": 78.11,
+        "contrast_std": 69.5,
+        "blur_laplacian_var": 469.96
       },
       "stickers": [
         {
           "index": 0,
           "bgr": [
-            0.0,
-            65.0,
-            152.0
+            91.0,
+            219.0,
+            78.0
           ],
           "hsv": [
-            12.85,
-            255.0,
-            152.0
+            62.86,
+            165.0,
+            219.0
           ],
           "lab": [
-            98.0,
-            160.0,
-            196.0
+            199.0,
+            66.0,
+            179.0
           ],
-          "color_code": "O",
-          "confidence": 0.86
+          "color_code": "G",
+          "confidence": 0.9
         },
         {
           "index": 1,
           "bgr": [
-            255.0,
-            231.0,
-            191.0
+            83.0,
+            90.0,
+            95.0
           ],
           "hsv": [
-            100.96,
-            64.0,
-            255.0
+            16.16,
+            34.0,
+            95.0
           ],
           "lab": [
-            229.0,
-            122.0,
-            109.0
+            98.0,
+            129.0,
+            133.0
+          ],
+          "color_code": "W",
+          "confidence": 0.75
+        },
+        {
+          "index": 2,
+          "bgr": [
+            131.0,
+            137.0,
+            144.0
+          ],
+          "hsv": [
+            10.59,
+            23.0,
+            144.0
+          ],
+          "lab": [
+            147.0,
+            130.0,
+            131.0
           ],
           "color_code": "W",
           "confidence": 0.86
         },
         {
-          "index": 2,
-          "bgr": [
-            205.0,
-            92.0,
-            0.0
-          ],
-          "hsv": [
-            106.48,
-            255.0,
-            205.0
-          ],
-          "lab": [
-            100.0,
-            142.0,
-            60.0
-          ],
-          "color_code": "B",
-          "confidence": 0.92
-        },
-        {
           "index": 3,
           "bgr": [
-            4.0,
             0.0,
-            167.0
+            0.0,
+            142.0
           ],
           "hsv": [
-            179.36,
+            179.68,
             255.0,
-            167.0
+            142.0
           ],
           "lab": [
-            79.0,
-            198.0,
-            173.0
+            64.0,
+            192.0,
+            168.0
           ],
           "color_code": "R",
           "confidence": 0.96
@@ -744,19 +761,19 @@
         {
           "index": 4,
           "bgr": [
-            20.0,
-            224.0,
-            208.0
+            31.0,
+            172.0,
+            160.0
           ],
           "hsv": [
-            32.22,
-            232.0,
-            224.0
+            32.58,
+            208.0,
+            172.0
           ],
           "lab": [
-            218.0,
-            102.0,
-            210.0
+            172.0,
+            107.0,
+            192.0
           ],
           "color_code": "Y",
           "confidence": 0.99
@@ -764,39 +781,39 @@
         {
           "index": 5,
           "bgr": [
-            0.0,
-            107.0,
-            219.0
+            52.0,
+            136.0,
+            74.0
           ],
           "hsv": [
-            14.62,
-            255.0,
-            219.0
+            52.1,
+            158.0,
+            136.0
           ],
           "lab": [
-            147.0,
-            167.0,
-            194.0
+            130.0,
+            92.0,
+            166.0
           ],
-          "color_code": "O",
-          "confidence": 0.86
+          "color_code": "G",
+          "confidence": 0.74
         },
         {
           "index": 6,
           "bgr": [
-            0.0,
-            90.0,
-            199.0
+            4.0,
+            109.0,
+            219.0
           ],
           "hsv": [
-            13.64,
-            255.0,
-            199.0
+            14.3,
+            250.0,
+            219.0
           ],
           "lab": [
-            130.0,
-            167.0,
-            194.0
+            148.0,
+            166.0,
+            193.0
           ],
           "color_code": "O",
           "confidence": 0.86
@@ -804,156 +821,160 @@
         {
           "index": 7,
           "bgr": [
-            35.0,
-            224.0,
-            214.0
+            255.0,
+            222.0,
+            197.0
           ],
           "hsv": [
-            31.74,
-            215.0,
-            224.0
+            106.97,
+            58.0,
+            255.0
           ],
           "lab": [
-            219.0,
-            104.0,
-            208.0
+            224.0,
+            129.0,
+            104.0
           ],
-          "color_code": "Y",
-          "confidence": 0.96
+          "color_code": "W",
+          "confidence": 0.86
         },
         {
           "index": 8,
           "bgr": [
-            27.0,
-            118.0,
-            240.0
+            49.0,
+            60.0,
+            191.0
           ],
           "hsv": [
-            13.0,
-            226.0,
-            240.0
+            2.09,
+            189.0,
+            191.0
           ],
           "lab": [
-            161.0,
-            171.0,
-            193.0
+            114.0,
+            180.0,
+            164.0
           ],
-          "color_code": "O",
-          "confidence": 0.86
+          "color_code": "R",
+          "confidence": 0.96
         }
       ]
     },
     {
       "center_color": "O",
-      "detected_center_color": "O",
+      "detected_center_color": "R",
       "stabilized_frames": 7,
-      "captured_at": 1778108484.1528842,
-      "brightness_mean": 222.56,
-      "saturation_mean": 207.11,
-      "mean_confidence": 0.941,
+      "captured_at": 1780174051.1067276,
+      "brightness_mean": 182.06,
+      "saturation_mean": 184.11,
+      "mean_confidence": 0.814,
+      "screenshots": {
+        "raw": "reports\\screenshots\\trial_1780174021\\20260530_224731_106__O__raw.png",
+        "annotated": "reports\\screenshots\\trial_1780174021\\20260530_224731_106__O__annotated.png"
+      },
       "frame_observations": {
-        "brightness_mean": 97.33,
-        "saturation_mean": 64.99,
-        "contrast_std": 83.03,
-        "blur_laplacian_var": 190.24
+        "brightness_mean": 77.0,
+        "saturation_mean": 79.04,
+        "contrast_std": 68.25,
+        "blur_laplacian_var": 453.49
       },
       "stickers": [
         {
           "index": 0,
           "bgr": [
-            188.0,
-            89.0,
-            0.0
+            16.0,
+            85.0,
+            195.0
           ],
           "hsv": [
-            105.83,
-            255.0,
-            188.0
+            11.1,
+            233.0,
+            195.0
           ],
           "lab": [
-            93.0,
-            135.0,
-            66.0
+            127.0,
+            168.0,
+            181.0
           ],
-          "color_code": "B",
-          "confidence": 0.92
+          "color_code": "R",
+          "confidence": 0.699
         },
         {
           "index": 1,
           "bgr": [
-            28.0,
-            245.0,
-            225.0
+            22.0,
+            97.0,
+            106.5
           ],
           "hsv": [
-            32.27,
-            226.0,
-            245.0
+            27.09,
+            204.0,
+            106.5
           ],
           "lab": [
-            235.0,
-            99.0,
-            215.0
+            104.0,
+            123.0,
+            170.0
           ],
-          "color_code": "Y",
-          "confidence": 0.96
+          "color_code": "O",
+          "confidence": 0.531
         },
         {
           "index": 2,
           "bgr": [
-            70.0,
-            244.0,
-            81.0
+            57.0,
+            144.0,
+            161.0
           ],
           "hsv": [
-            58.16,
-            181.0,
-            244.0
+            24.98,
+            164.0,
+            161.0
           ],
           "lab": [
-            218.0,
+            152.0,
+            124.0,
+            175.0
+          ],
+          "color_code": "O",
+          "confidence": 0.728
+        },
+        {
+          "index": 3,
+          "bgr": [
+            105.0,
+            255.0,
+            96.0
+          ],
+          "hsv": [
+            61.77,
+            159.0,
+            255.0
+          ],
+          "lab": [
+            236.0,
             55.0,
-            195.0
+            189.0
           ],
           "color_code": "G",
           "confidence": 0.9
         },
         {
-          "index": 3,
-          "bgr": [
-            33.0,
-            0.0,
-            175.0
-          ],
-          "hsv": [
-            174.53,
-            255.0,
-            175.0
-          ],
-          "lab": [
-            88.0,
-            195.0,
-            160.0
-          ],
-          "color_code": "R",
-          "confidence": 0.96
-        },
-        {
           "index": 4,
           "bgr": [
             0.0,
-            106.0,
-            209.0
+            59.0,
+            162.0
           ],
           "hsv": [
-            15.08,
+            10.48,
             255.0,
-            209.0
+            162.0
           ],
           "lab": [
-            143.0,
-            163.0,
-            196.0
+            100.0,
+            168.0,
+            179.0
           ],
           "color_code": "O",
           "confidence": 0.99
@@ -961,82 +982,82 @@
         {
           "index": 5,
           "bgr": [
-            33.0,
-            27.0,
-            218.0
+            86.0,
+            46.0,
+            18.0
           ],
           "hsv": [
-            178.62,
-            224.0,
-            218.0
+            106.98,
+            204.0,
+            86.0
           ],
           "lab": [
-            118.0,
-            197.0,
-            177.0
+            49.0,
+            133.0,
+            100.0
           ],
-          "color_code": "R",
-          "confidence": 0.96
+          "color_code": "B",
+          "confidence": 0.78
         },
         {
           "index": 6,
           "bgr": [
             255.0,
-            240.0,
-            214.0
+            162.0,
+            68.0
           ],
           "hsv": [
-            102.46,
-            41.0,
+            104.94,
+            187.0,
             255.0
           ],
           "lab": [
-            239.0,
-            124.0,
-            115.0
+            170.0,
+            140.0,
+            62.0
           ],
-          "color_code": "W",
+          "color_code": "B",
           "confidence": 0.92
         },
         {
           "index": 7,
           "bgr": [
-            11.0,
-            227.0,
-            216.0
+            21.0,
+            102.0,
+            223.0
           ],
           "hsv": [
-            31.1,
-            243.0,
-            227.0
+            12.11,
+            231.0,
+            223.0
           ],
           "lab": [
-            222.0,
-            104.0,
-            213.0
+            146.0,
+            171.0,
+            190.0
           ],
-          "color_code": "Y",
-          "confidence": 0.96
+          "color_code": "O",
+          "confidence": 0.86
         },
         {
           "index": 8,
           "bgr": [
-            68.0,
-            242.0,
-            84.0
+            195.0,
+            181.0,
+            180.0
           ],
           "hsv": [
-            57.08,
-            184.0,
-            242.0
+            128.92,
+            20.0,
+            195.0
           ],
           "lab": [
-            216.0,
-            57.0,
-            196.0
+            189.0,
+            131.0,
+            121.0
           ],
-          "color_code": "G",
-          "confidence": 0.9
+          "color_code": "W",
+          "confidence": 0.92
         }
       ]
     },
@@ -1044,93 +1065,97 @@
       "center_color": "B",
       "detected_center_color": "B",
       "stabilized_frames": 7,
-      "captured_at": 1778108490.677446,
-      "brightness_mean": 232.33,
-      "saturation_mean": 222.11,
-      "mean_confidence": 0.93,
+      "captured_at": 1780174055.7723405,
+      "brightness_mean": 180.56,
+      "saturation_mean": 201.44,
+      "mean_confidence": 0.888,
+      "screenshots": {
+        "raw": "reports\\screenshots\\trial_1780174021\\20260530_224735_772__B__raw.png",
+        "annotated": "reports\\screenshots\\trial_1780174021\\20260530_224735_772__B__annotated.png"
+      },
       "frame_observations": {
-        "brightness_mean": 95.43,
-        "saturation_mean": 60.61,
-        "contrast_std": 79.76,
-        "blur_laplacian_var": 185.41
+        "brightness_mean": 77.62,
+        "saturation_mean": 80.33,
+        "contrast_std": 70.65,
+        "blur_laplacian_var": 387.51
       },
       "stickers": [
         {
           "index": 0,
           "bgr": [
-            15.0,
-            0.0,
-            176.0
+            59.0,
+            196.0,
+            190.0
           ],
           "hsv": [
-            177.56,
-            255.0,
-            176.0
+            31.16,
+            183.0,
+            197.0
           ],
           "lab": [
-            82.0,
-            202.0,
-            171.0
+            196.0,
+            110.0,
+            188.0
           ],
-          "color_code": "R",
+          "color_code": "Y",
           "confidence": 0.96
         },
         {
           "index": 1,
           "bgr": [
-            84.0,
-            254.0,
-            102.0
+            34.0,
+            111.0,
+            52.0
           ],
           "hsv": [
-            56.74,
-            171.0,
-            254.0
+            52.56,
+            177.0,
+            111.0
           ],
           "lab": [
-            227.0,
-            58.0,
-            194.0
+            106.0,
+            93.0,
+            164.0
           ],
           "color_code": "G",
-          "confidence": 0.9
+          "confidence": 0.74
         },
         {
           "index": 2,
           "bgr": [
-            23.0,
-            0.0,
-            199.0
+            108.0,
+            60.0,
+            29.0
           ],
           "hsv": [
-            176.46,
-            255.0,
-            199.0
+            108.67,
+            188.0,
+            108.0
           ],
           "lab": [
-            98.0,
-            204.0,
-            172.0
+            65.0,
+            134.0,
+            97.0
           ],
-          "color_code": "R",
-          "confidence": 0.96
+          "color_code": "B",
+          "confidence": 0.78
         },
         {
           "index": 3,
           "bgr": [
-            25.0,
+            26.0,
             0.0,
-            199.0
+            185.0
           ],
           "hsv": [
-            176.41,
+            175.99,
             255.0,
-            199.0
+            185.0
           ],
           "lab": [
-            101.0,
-            201.0,
-            173.0
+            94.0,
+            197.0,
+            168.0
           ],
           "color_code": "R",
           "confidence": 0.96
@@ -1138,19 +1163,19 @@
         {
           "index": 4,
           "bgr": [
-            252.0,
-            136.0,
-            0.0
+            208.0,
+            101.0,
+            33.0
           ],
           "hsv": [
-            104.18,
-            255.0,
-            252.0
+            108.29,
+            215.0,
+            208.0
           ],
           "lab": [
-            145.0,
-            140.0,
-            62.0
+            114.0,
+            146.0,
+            68.0
           ],
           "color_code": "B",
           "confidence": 0.99
@@ -1158,39 +1183,39 @@
         {
           "index": 5,
           "bgr": [
-            255.0,
-            143.0,
-            40.0
+            22.0,
+            26.0,
+            131.0
           ],
           "hsv": [
-            105.61,
-            215.0,
-            255.0
+            1.73,
+            212.0,
+            131.0
           ],
           "lab": [
-            152.0,
-            143.0,
-            60.0
+            73.0,
+            171.0,
+            159.0
           ],
-          "color_code": "B",
-          "confidence": 0.92
+          "color_code": "O",
+          "confidence": 0.78
         },
         {
           "index": 6,
           "bgr": [
-            73.0,
-            250.0,
-            89.0
+            98.0,
+            248.0,
+            80.0
           ],
           "hsv": [
-            57.18,
-            180.0,
-            250.0
+            62.87,
+            174.0,
+            248.0
           ],
           "lab": [
-            223.0,
-            55.0,
-            197.0
+            222.0,
+            57.0,
+            186.0
           ],
           "color_code": "G",
           "confidence": 0.9
@@ -1198,39 +1223,39 @@
         {
           "index": 7,
           "bgr": [
-            17.0,
-            122.0,
-            251.0
+            26.0,
+            219.0,
+            202.0
           ],
           "hsv": [
-            13.47,
-            238.0,
-            251.0
+            32.54,
+            225.0,
+            219.0
           ],
           "lab": [
-            167.0,
-            173.0,
-            198.0
+            213.0,
+            102.0,
+            209.0
           ],
-          "color_code": "O",
-          "confidence": 0.86
+          "color_code": "Y",
+          "confidence": 0.96
         },
         {
           "index": 8,
           "bgr": [
-            255.0,
-            165.0,
-            80.0
+            218.0,
+            112.0,
+            60.0
           ],
           "hsv": [
-            105.45,
-            175.0,
-            255.0
+            110.23,
+            184.0,
+            218.0
           ],
           "lab": [
-            174.0,
-            142.0,
-            61.0
+            125.0,
+            147.0,
+            69.0
           ],
           "color_code": "B",
           "confidence": 0.92
@@ -1242,180 +1267,400 @@
     {
       "face_id": "U",
       "labels": [
-        "U",
+        "R",
         "L",
-        "F",
-        "B",
+        "R",
         "U",
-        "F",
         "U",
-        "L",
-        "D"
+        "R",
+        "D",
+        "F",
+        "R"
       ],
       "raw_colors": [
-        "W",
+        "R",
         "O",
-        "G",
-        "B",
+        "R",
         "W",
-        "G",
         "W",
-        "O",
-        "Y"
+        "R",
+        "Y",
+        "G",
+        "R"
       ]
     },
     {
       "face_id": "R",
       "labels": [
-        "R",
-        "D",
-        "D",
-        "U",
-        "R",
-        "F",
         "D",
         "B",
+        "U",
+        "B",
+        "R",
+        "R",
+        "L",
+        "R",
         "U"
       ],
       "raw_colors": [
-        "R",
-        "Y",
-        "Y",
-        "W",
-        "R",
-        "G",
         "Y",
         "B",
+        "W",
+        "B",
+        "R",
+        "R",
+        "O",
+        "R",
         "W"
       ]
     },
     {
       "face_id": "F",
       "labels": [
-        "R",
-        "U",
         "B",
-        "U",
+        "L",
         "F",
         "B",
-        "D",
         "F",
-        "L"
+        "U",
+        "L",
+        "L",
+        "F"
       ],
       "raw_colors": [
-        "R",
-        "W",
         "B",
-        "W",
+        "O",
         "G",
         "B",
-        "Y",
         "G",
-        "O"
+        "W",
+        "O",
+        "O",
+        "G"
       ]
     },
     {
       "face_id": "D",
       "labels": [
+        "F",
+        "U",
+        "U",
+        "R",
+        "D",
+        "F",
         "L",
         "U",
-        "B",
-        "R",
-        "D",
-        "L",
-        "L",
-        "D",
-        "L"
+        "R"
       ],
       "raw_colors": [
-        "O",
+        "G",
         "W",
-        "B",
+        "W",
         "R",
         "Y",
+        "G",
         "O",
-        "O",
-        "Y",
-        "O"
+        "W",
+        "R"
       ]
     },
     {
       "face_id": "L",
       "labels": [
-        "B",
-        "D",
-        "F",
         "R",
         "L",
-        "R",
-        "U",
-        "D",
-        "F"
+        "L",
+        "F",
+        "L",
+        "B",
+        "B",
+        "L",
+        "U"
       ],
       "raw_colors": [
-        "B",
-        "Y",
-        "G",
         "R",
         "O",
-        "R",
-        "W",
-        "Y",
-        "G"
+        "O",
+        "G",
+        "O",
+        "B",
+        "B",
+        "O",
+        "W"
       ]
     },
     {
       "face_id": "B",
       "labels": [
-        "R",
+        "D",
         "F",
-        "R",
+        "B",
         "R",
         "B",
-        "B",
-        "F",
         "L",
+        "F",
+        "D",
         "B"
       ],
       "raw_colors": [
-        "R",
+        "Y",
         "G",
-        "R",
+        "B",
         "R",
         "B",
-        "B",
-        "G",
         "O",
+        "G",
+        "Y",
         "B"
       ]
     }
   ],
   "solver": {
-    "cube_state": "ULFBUFULDRDDURFDBURUBUFBDFLLUBRDLLDLBDFRLRUDFRFRRBBFLB",
-    "solution": "U R2 U' L D R2 U2 R2 B' R' D' F' R2 B2 U2 B2 U D2 R2 L2",
-    "move_count": 20,
+    "cube_state": "RLRUURDFRDBUBRRLRUBLFBFULLFFUURDFLURRLLFLBBLUDFBRBLFDB",
+    "solution": null,
+    "move_count": null,
     "mapping_assumption": "U=W, R=R, F=G, D=Y, L=O, B=B",
-    "status": "ok",
-    "orientation_recovered": false,
-    "orientation_rotations": {
-      "U": 0,
-      "R": 0,
-      "F": 0,
-      "D": 0,
-      "L": 0,
-      "B": 0
-    }
+    "status": "invalid_state",
+    "error": "Nie znaleziono poprawnej orientacji scian."
   },
   "metrics": {
     "capture_count": 6,
-    "mean_capture_confidence": 0.9285,
+    "mean_capture_confidence": 0.8612,
     "preprocess_variant": "balanced_clahe",
     "ground_truth_available": false
   },
+  "performance": {
+    "generated_at": 1780174058.705382,
+    "phases": {
+      "scanning": {
+        "phase": "scanning",
+        "frames": 301,
+        "active_duration_seconds": 32.97,
+        "average_fps": 9.129,
+        "sample_min_fps": 3.565,
+        "sample_max_fps": 16.078,
+        "sample_mean_fps": 9.255,
+        "samples": [
+          {
+            "captured_at": 1780174026.0449073,
+            "duration_seconds": 1.149,
+            "frames": 8,
+            "average_fps": 6.961
+          },
+          {
+            "captured_at": 1780174027.1182854,
+            "duration_seconds": 1.073,
+            "frames": 10,
+            "average_fps": 9.321
+          },
+          {
+            "captured_at": 1780174028.1288123,
+            "duration_seconds": 1.011,
+            "frames": 8,
+            "average_fps": 7.915
+          },
+          {
+            "captured_at": 1780174029.241309,
+            "duration_seconds": 1.112,
+            "frames": 10,
+            "average_fps": 8.99
+          },
+          {
+            "captured_at": 1780174030.3363822,
+            "duration_seconds": 1.095,
+            "frames": 8,
+            "average_fps": 7.303
+          },
+          {
+            "captured_at": 1780174031.3639061,
+            "duration_seconds": 1.027,
+            "frames": 16,
+            "average_fps": 15.572
+          },
+          {
+            "captured_at": 1780174032.427994,
+            "duration_seconds": 1.064,
+            "frames": 17,
+            "average_fps": 15.983
+          },
+          {
+            "captured_at": 1780174033.4750154,
+            "duration_seconds": 1.047,
+            "frames": 14,
+            "average_fps": 13.369
+          },
+          {
+            "captured_at": 1780174034.5320287,
+            "duration_seconds": 1.057,
+            "frames": 17,
+            "average_fps": 16.078
+          },
+          {
+            "captured_at": 1780174036.0250494,
+            "duration_seconds": 1.492,
+            "frames": 12,
+            "average_fps": 8.04
+          },
+          {
+            "captured_at": 1780174037.210565,
+            "duration_seconds": 1.186,
+            "frames": 7,
+            "average_fps": 5.904
+          },
+          {
+            "captured_at": 1780174038.354086,
+            "duration_seconds": 1.144,
+            "frames": 7,
+            "average_fps": 6.121
+          },
+          {
+            "captured_at": 1780174039.3670983,
+            "duration_seconds": 1.013,
+            "frames": 7,
+            "average_fps": 6.907
+          },
+          {
+            "captured_at": 1780174040.387118,
+            "duration_seconds": 1.019,
+            "frames": 7,
+            "average_fps": 6.867
+          },
+          {
+            "captured_at": 1780174041.6711318,
+            "duration_seconds": 1.284,
+            "frames": 7,
+            "average_fps": 5.45
+          },
+          {
+            "captured_at": 1780174042.7631457,
+            "duration_seconds": 1.092,
+            "frames": 6,
+            "average_fps": 5.496
+          },
+          {
+            "captured_at": 1780174043.9130416,
+            "duration_seconds": 1.15,
+            "frames": 7,
+            "average_fps": 6.088
+          },
+          {
+            "captured_at": 1780174044.953099,
+            "duration_seconds": 1.04,
+            "frames": 8,
+            "average_fps": 7.691
+          },
+          {
+            "captured_at": 1780174046.0137217,
+            "duration_seconds": 1.061,
+            "frames": 14,
+            "average_fps": 13.195
+          },
+          {
+            "captured_at": 1780174047.022212,
+            "duration_seconds": 1.008,
+            "frames": 13,
+            "average_fps": 12.892
+          },
+          {
+            "captured_at": 1780174048.053227,
+            "duration_seconds": 1.03,
+            "frames": 16,
+            "average_fps": 15.529
+          },
+          {
+            "captured_at": 1780174049.0855963,
+            "duration_seconds": 1.033,
+            "frames": 12,
+            "average_fps": 11.619
+          },
+          {
+            "captured_at": 1780174050.2477765,
+            "duration_seconds": 1.162,
+            "frames": 14,
+            "average_fps": 12.051
+          },
+          {
+            "captured_at": 1780174051.5262759,
+            "duration_seconds": 1.279,
+            "frames": 7,
+            "average_fps": 5.473
+          },
+          {
+            "captured_at": 1780174052.5458121,
+            "duration_seconds": 1.02,
+            "frames": 9,
+            "average_fps": 8.825
+          },
+          {
+            "captured_at": 1780174053.5467849,
+            "duration_seconds": 1.001,
+            "frames": 9,
+            "average_fps": 8.993
+          },
+          {
+            "captured_at": 1780174054.584682,
+            "duration_seconds": 1.038,
+            "frames": 10,
+            "average_fps": 9.634
+          },
+          {
+            "captured_at": 1780174055.7142138,
+            "duration_seconds": 1.129,
+            "frames": 8,
+            "average_fps": 7.086
+          },
+          {
+            "captured_at": 1780174056.7443602,
+            "duration_seconds": 1.03,
+            "frames": 9,
+            "average_fps": 8.735
+          },
+          {
+            "captured_at": 1780174057.8667715,
+            "duration_seconds": 1.122,
+            "frames": 4,
+            "average_fps": 3.565
+          }
+        ],
+        "segments": [
+          {
+            "started_at": 1780174024.8958898,
+            "ended_at": 1780174057.8667715,
+            "duration_seconds": 32.97,
+            "frames": 301,
+            "average_fps": 9.129
+          }
+        ]
+      },
+      "review": {
+        "phase": "review",
+        "frames": 16,
+        "active_duration_seconds": 0.839,
+        "average_fps": 19.067,
+        "sample_min_fps": 19.067,
+        "sample_max_fps": 19.067,
+        "sample_mean_fps": 19.067,
+        "samples": [
+          {
+            "captured_at": 1780174058.705382,
+            "duration_seconds": 0.839,
+            "frames": 16,
+            "average_fps": 19.067
+          }
+        ],
+        "segments": [
+          {
+            "started_at": 1780174057.8667715,
+            "ended_at": 1780174058.705382,
+            "duration_seconds": 0.839,
+            "frames": 16,
+            "average_fps": 19.067
+          }
+        ]
+      }
+    }
+  },
   "notes": [
-    "Wybrana kamera: 0",
-    "Poprawne orientacje brute-force: 1",
-    "Ranking orientacji: dystans=0, zmienione_sciany=0, ruchy=20, remisow=1",
-    "Wybrane obroty: U=0, R=0, F=0, D=0, L=0, B=0"
+    "Wybrana kamera: 0"
   ]
 }

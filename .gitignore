@@ -1,0 +1,32 @@
+# Python cache/build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments and local env files
+.venv/
+venv/
+env/
+.env
+
+# IDE/editor settings
+.idea/
+.vscode/
+
+# Runtime reports and scan artifacts
+reports/
+validation_results/
+scan_predictions.txt
+scan_report.json
+fps_report.json
+fps_summary.json
+
+# Local validation/research files
+badania.csv
+analyze_badania.py
+ground_truth_faces.json
+experiment_config.json
+
+# Local OS noise
+.DS_Store
+Thumbs.db
